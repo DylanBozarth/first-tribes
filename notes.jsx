@@ -2,9 +2,9 @@
 # first-tribes
 
 Total war campaign style game
-Focus on making map generator
-different tiles with terrain types
 UI 
+resources, population and drain
+
 
 
 
