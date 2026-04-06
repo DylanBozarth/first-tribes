@@ -7,6 +7,7 @@ const MOVEMENT_TEST_MULTIPLIER = 10;
 const MOVES_PER_TURN = BASE_MOVES_PER_TURN * MOVEMENT_TEST_MULTIPLIER;
 const HAS_BOAT = false;
 const GRID_SIZE = 100;
+const RESOURCE_DRAIN_PER_TURN = 1;
 const terrainMoveCost = {
   water: Infinity,
   mountain: 4,
@@ -58,6 +59,11 @@ export default function App() {
   const [turn, setTurn] = useState(1);
   const [movesLeft, setMovesLeft] = useState(MOVES_PER_TURN);
   const [mapTiles, setMapTiles] = useState(() => getOrCreateMap(GRID_SIZE, GRID_SIZE));
+  const [resources, setResources] = useState({
+    food: 180,
+    population: 42,
+    knowledge: 12,
+  });
 
   useEffect(() => {
     setMapTiles(getOrCreateMap(GRID_SIZE, GRID_SIZE, mapVersion > 0));
@@ -92,11 +98,21 @@ export default function App() {
     setPlayerTile({ x: 50, y: 50 });
     setTurn(1);
     setMovesLeft(MOVES_PER_TURN);
+    setResources({
+      food: 180,
+      population: 42,
+      knowledge: 12,
+    });
   };
 
   const endTurn = () => {
     setTurn((current) => current + 1);
     setMovesLeft(MOVES_PER_TURN);
+    setResources((current) => ({
+      food: Math.max(0, current.food - RESOURCE_DRAIN_PER_TURN),
+      population: Math.max(0, current.population - RESOURCE_DRAIN_PER_TURN),
+      knowledge: Math.max(0, current.knowledge - RESOURCE_DRAIN_PER_TURN),
+    }));
   };
 
   const moveToSelectedTile = () => {
@@ -111,6 +127,24 @@ export default function App() {
   return (
     <main className="app-shell">
       <section className="map-layout">
+        <div className="resource-bar">
+          <div className="resource-card">
+            <span className="resource-label">Food</span>
+            <strong className="resource-value">{resources.food}</strong>
+            <span className="resource-rate">-{RESOURCE_DRAIN_PER_TURN}/turn</span>
+          </div>
+          <div className="resource-card">
+            <span className="resource-label">Population</span>
+            <strong className="resource-value">{resources.population}</strong>
+            <span className="resource-rate">-{RESOURCE_DRAIN_PER_TURN}/turn</span>
+          </div>
+          <div className="resource-card">
+            <span className="resource-label">Knowledge</span>
+            <strong className="resource-value">{resources.knowledge}</strong>
+            <span className="resource-rate">-{RESOURCE_DRAIN_PER_TURN}/turn</span>
+          </div>
+        </div>
+
         <div className="turn-bar">
           <div className="turn-stats">
             <span className="turn-pill">Turn {turn}</span>

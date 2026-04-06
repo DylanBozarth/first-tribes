@@ -44,6 +44,46 @@ select {
   margin-bottom: 20px;
 }
 
+.resource-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+  position: sticky;
+  top: 16px;
+  z-index: 5;
+}
+
+.resource-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(8, 17, 31, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: 0 12px 30px rgba(8, 17, 31, 0.28);
+}
+
+.resource-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.76rem;
+}
+
+.resource-value {
+  font-size: 1.55rem;
+  color: #f8fafc;
+}
+
+.resource-rate {
+  display: block;
+  margin-top: 6px;
+  color: #fca5a5;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
 .turn-bar {
   display: flex;
   justify-content: space-between;
@@ -307,6 +347,10 @@ h2 {
   .turn-bar {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .resource-bar {
+    grid-template-columns: 1fr;
   }
 
   .map-content {
