@@ -24,4 +24,10 @@ furnishings (clothes, buildings, etc)
 excursions
 
 
+Game loop:
+generated curiousities on the map 
+disasters
+random events
+
+
 */

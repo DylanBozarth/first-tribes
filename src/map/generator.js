@@ -29,9 +29,17 @@ export const terrainPalette = {
   },
 };
 
+export const terrainTraits = {
+  water: ["dirty", "fish", "flowing south", "cold"],
+  mountain: ["rocky", "thin air", "ore veins", "steep ridge"],
+  desert: ["dry", "sandy", "sun baked", "windy"],
+  forest: ["dense canopy", "wildlife", "mossy", "shaded"],
+  grassland: ["open plain", "fertile", "breezy", "grazing"],
+};
+
 export const MAP_STORAGE_KEY = "first-tribes-generated-map";
 
-const MAP_GENERATOR_VERSION = 2;
+const MAP_GENERATOR_VERSION = 3;
 
 function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -47,7 +55,14 @@ function createTile(x, y, terrain = "grassland") {
     y,
     terrain,
     color: terrainPalette[terrain].color,
+    traits: [...terrainTraits[terrain]],
   };
+}
+
+function applyTerrain(tile, terrain) {
+  tile.terrain = terrain;
+  tile.color = terrainPalette[terrain].color;
+  tile.traits = [...terrainTraits[terrain]];
 }
 
 function setTerrain(map, x, y, terrain, overwrite = true) {
@@ -62,8 +77,7 @@ function setTerrain(map, x, y, terrain, overwrite = true) {
     }
   }
 
-  map[y][x].terrain = terrain;
-  map[y][x].color = terrainPalette[terrain].color;
+  applyTerrain(map[y][x], terrain);
 }
 
 function paintCircle(map, centerX, centerY, radius, terrain, overwrite = true) {
@@ -251,7 +265,9 @@ function isValidStoredMap(map, width, height) {
             typeof tile.x === "number" &&
             typeof tile.y === "number" &&
             terrainTypes.includes(tile.terrain) &&
-            typeof tile.color === "number",
+            typeof tile.color === "number" &&
+            Array.isArray(tile.traits) &&
+            tile.traits.length === 4,
         ),
     )
   );

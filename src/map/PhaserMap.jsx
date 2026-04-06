@@ -5,7 +5,7 @@ const GRID_WIDTH = 100;
 const GRID_HEIGHT = 100;
 const TILE_SIZE = 8;
 
-export default function PhaserMap({ mapVersion }) {
+export default function PhaserMap({ mapVersion, onTileSelect }) {
   const containerRef = useRef(null);
 
   useEffect(() => {
@@ -23,6 +23,29 @@ export default function PhaserMap({ mapVersion }) {
         create() {
           const map = getOrCreateMap(GRID_WIDTH, GRID_HEIGHT, mapVersion > 0);
           const graphics = this.add.graphics();
+          const gridGraphics = this.add.graphics();
+          const selectedGraphics = this.add.graphics();
+
+          const selectTile = (pointer) => {
+            const tileX = Math.floor(pointer.x / TILE_SIZE);
+            const tileY = Math.floor(pointer.y / TILE_SIZE);
+            const tile = map[tileY]?.[tileX];
+
+            if (!tile) {
+              return;
+            }
+
+            selectedGraphics.clear();
+            selectedGraphics.lineStyle(1, 0xf8fafc, 0.95);
+            selectedGraphics.strokeRect(
+              tile.x * TILE_SIZE,
+              tile.y * TILE_SIZE,
+              TILE_SIZE,
+              TILE_SIZE,
+            );
+
+            onTileSelect?.(tile);
+          };
 
           for (const row of map) {
             for (const tile of row) {
@@ -35,6 +58,35 @@ export default function PhaserMap({ mapVersion }) {
               );
             }
           }
+
+          gridGraphics.lineStyle(1, 0x0f172a, 0.45);
+
+          for (let x = 0; x <= GRID_WIDTH; x += 1) {
+            gridGraphics.lineBetween(
+              x * TILE_SIZE,
+              0,
+              x * TILE_SIZE,
+              GRID_HEIGHT * TILE_SIZE,
+            );
+          }
+
+          for (let y = 0; y <= GRID_HEIGHT; y += 1) {
+            gridGraphics.lineBetween(
+              0,
+              y * TILE_SIZE,
+              GRID_WIDTH * TILE_SIZE,
+              y * TILE_SIZE,
+            );
+          }
+
+          this.input.on("pointerdown", selectTile);
+          this.input.on("pointermove", (pointer) => {
+            if (pointer.isDown) {
+              selectTile(pointer);
+            }
+          });
+
+          selectTile({ x: TILE_SIZE / 2, y: TILE_SIZE / 2 });
         }
       }
 

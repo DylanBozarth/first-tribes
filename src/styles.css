@@ -53,6 +53,7 @@ select {
 }
 
 h1,
+h2,
 p {
   margin-top: 0;
 }
@@ -136,6 +137,61 @@ h1 {
   display: block;
   width: 100%;
   height: auto;
+}
+
+h2 {
+  margin-bottom: 0;
+  font-family: Georgia, serif;
+  font-size: 1.4rem;
+}
+
+.tile-panel {
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(8, 17, 31, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.tile-panel-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.tile-coords {
+  color: #94a3b8;
+}
+
+.selected-terrain {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  text-transform: capitalize;
+}
+
+.traits-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.trait-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+
+.tile-empty {
+  margin-bottom: 0;
+  color: #94a3b8;
 }
 
 @media (max-width: 700px) {

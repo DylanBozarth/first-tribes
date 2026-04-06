@@ -4,6 +4,7 @@ import { terrainPalette, terrainTypes } from "./map/generator";
 
 export default function App() {
   const [mapVersion, setMapVersion] = useState(0);
+  const [selectedTile, setSelectedTile] = useState(null);
 
   return (
     <main className="app-shell">
@@ -39,7 +40,41 @@ export default function App() {
           </button>
         </div>
 
-        <PhaserMap mapVersion={mapVersion} />
+        <PhaserMap mapVersion={mapVersion} onTileSelect={setSelectedTile} />
+
+        <section className="tile-panel">
+          <div className="tile-panel-header">
+            <h2>Selected Tile</h2>
+            {selectedTile ? (
+              <span className="tile-coords">
+                x: {selectedTile.x}, y: {selectedTile.y}
+              </span>
+            ) : null}
+          </div>
+
+          {selectedTile ? (
+            <>
+              <div className="selected-terrain">
+                <span
+                  className="legend-swatch"
+                  style={{
+                    backgroundColor: terrainPalette[selectedTile.terrain].css,
+                  }}
+                />
+                <strong>{selectedTile.terrain}</strong>
+              </div>
+              <div className="traits-list">
+                {selectedTile.traits.map((trait) => (
+                  <span className="trait-chip" key={trait}>
+                    {trait}
+                  </span>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="tile-empty">Click a square to inspect its terrain and traits.</p>
+          )}
+        </section>
       </section>
     </main>
   );
