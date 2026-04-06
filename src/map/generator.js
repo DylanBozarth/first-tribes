@@ -37,9 +37,17 @@ export const terrainTraits = {
   grassland: ["open plain", "fertile", "breezy", "grazing"],
 };
 
+export const terrainEvents = {
+  water: ["sunken boat", "river shrine", "reed camp", "drifting cache"],
+  mountain: ["abandoned mine", "stone watchtower", "goat trail", "echo cave"],
+  desert: ["buried ruin", "dust caravan", "oasis camp", "glass crater"],
+  forest: ["ancient grove", "hunter camp", "fallen idol", "wolf den"],
+  grassland: ["nomad camp", "standing stones", "wild herd", "trader wagon"],
+};
+
 export const MAP_STORAGE_KEY = "first-tribes-generated-map";
 
-const MAP_GENERATOR_VERSION = 3;
+const MAP_GENERATOR_VERSION = 4;
 
 function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -56,6 +64,7 @@ function createTile(x, y, terrain = "grassland") {
     terrain,
     color: terrainPalette[terrain].color,
     traits: [...terrainTraits[terrain]],
+    event: null,
   };
 }
 
@@ -241,12 +250,47 @@ function addRivers(map, width, height) {
   }
 }
 
+function addTileEvents(map, width, height) {
+  const eventCount = randomInt(15, 20);
+  const usedTiles = new Set();
+  let placed = 0;
+
+  while (placed < eventCount) {
+    const x = randomInt(0, width - 1);
+    const y = randomInt(0, height - 1);
+    const key = `${x},${y}`;
+
+    if (usedTiles.has(key)) {
+      continue;
+    }
+
+    const tile = map[y]?.[x];
+
+    if (!tile) {
+      continue;
+    }
+
+    const eventNames = terrainEvents[tile.terrain];
+    const eventName = eventNames[randomInt(0, eventNames.length - 1)];
+
+    tile.event = {
+      name: eventName,
+      marker: "!",
+      color: "#f8fafc",
+    };
+
+    usedTiles.add(key);
+    placed += 1;
+  }
+}
+
 export function createGridMap(width = 100, height = 100) {
   const map = createBaseMap(width, height);
 
   addBiomeClusters(map, width, height);
   addMountainRanges(map, width, height);
   addRivers(map, width, height);
+  addTileEvents(map, width, height);
 
   return map;
 }
@@ -267,7 +311,11 @@ function isValidStoredMap(map, width, height) {
             terrainTypes.includes(tile.terrain) &&
             typeof tile.color === "number" &&
             Array.isArray(tile.traits) &&
-            tile.traits.length === 4,
+            tile.traits.length === 4 &&
+            (tile.event === null ||
+              (typeof tile.event.name === "string" &&
+                typeof tile.event.marker === "string" &&
+                typeof tile.event.color === "string")),
         ),
     )
   );

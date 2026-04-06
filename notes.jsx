@@ -20,8 +20,8 @@ free time? Population that are not involved in food production
 
 Population: ratios
 Food production
-furnishings (clothes, buildings, etc)
-excursions
+Goods (clothes, buildings, etc)
+need a third thing 
 
 
 Game loop:

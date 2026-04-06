@@ -24,6 +24,7 @@ export default function PhaserMap({ mapVersion, onTileSelect }) {
           const map = getOrCreateMap(GRID_WIDTH, GRID_HEIGHT, mapVersion > 0);
           const graphics = this.add.graphics();
           const gridGraphics = this.add.graphics();
+          const eventGraphics = this.add.graphics();
           const selectedGraphics = this.add.graphics();
 
           const selectTile = (pointer) => {
@@ -56,6 +57,21 @@ export default function PhaserMap({ mapVersion, onTileSelect }) {
                 TILE_SIZE,
                 TILE_SIZE,
               );
+
+              if (tile.event) {
+                eventGraphics.fillStyle(0x111827, 0.95);
+                eventGraphics.fillCircle(
+                  tile.x * TILE_SIZE + TILE_SIZE / 2,
+                  tile.y * TILE_SIZE + TILE_SIZE / 2,
+                  2,
+                );
+                eventGraphics.lineStyle(1, 0xf8fafc, 0.85);
+                eventGraphics.strokeCircle(
+                  tile.x * TILE_SIZE + TILE_SIZE / 2,
+                  tile.y * TILE_SIZE + TILE_SIZE / 2,
+                  2,
+                );
+              }
             }
           }
 

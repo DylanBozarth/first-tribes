@@ -133,6 +133,17 @@ h1 {
   min-height: 500px;
 }
 
+.map-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.map-stage {
+  min-width: 0;
+}
+
 .map-frame canvas {
   display: block;
   width: 100%;
@@ -146,11 +157,12 @@ h2 {
 }
 
 .tile-panel {
-  margin-top: 20px;
   padding: 20px;
   border-radius: 20px;
   background: rgba(8, 17, 31, 0.82);
   border: 1px solid rgba(148, 163, 184, 0.18);
+  position: sticky;
+  top: 24px;
 }
 
 .tile-panel-header {
@@ -179,6 +191,26 @@ h2 {
   gap: 10px;
 }
 
+.event-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.event-label {
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.78rem;
+}
+
+.event-value {
+  color: #f8fafc;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
 .trait-chip {
   display: inline-flex;
   align-items: center;
@@ -203,5 +235,13 @@ h2 {
   .map-toolbar {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .map-content {
+    grid-template-columns: 1fr;
+  }
+
+  .tile-panel {
+    position: static;
   }
 }
