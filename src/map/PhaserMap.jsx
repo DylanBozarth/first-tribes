@@ -5,15 +5,18 @@ const GRID_WIDTH = 100;
 const GRID_HEIGHT = 100;
 const TILE_SIZE = 8;
 
-export default function PhaserMap({ mapVersion, onTileSelect }) {
+export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
   const containerRef = useRef(null);
+  const gameRef = useRef(null);
+  const playerGraphicsRef = useRef(null);
+  const phaserRef = useRef(null);
 
   useEffect(() => {
-    let game;
     let isMounted = true;
 
     async function loadGame() {
       const Phaser = (await import("phaser")).default;
+      phaserRef.current = Phaser;
 
       class MapScene extends Phaser.Scene {
         constructor() {
@@ -26,6 +29,25 @@ export default function PhaserMap({ mapVersion, onTileSelect }) {
           const gridGraphics = this.add.graphics();
           const eventGraphics = this.add.graphics();
           const selectedGraphics = this.add.graphics();
+          const playerGraphics = this.add.graphics();
+
+          playerGraphicsRef.current = playerGraphics;
+
+          const drawPlayer = (tilePosition) => {
+            playerGraphics.clear();
+            playerGraphics.fillStyle(0xf97316, 1);
+            playerGraphics.fillCircle(
+              tilePosition.x * TILE_SIZE + TILE_SIZE / 2,
+              tilePosition.y * TILE_SIZE + TILE_SIZE / 2,
+              3,
+            );
+            playerGraphics.lineStyle(1, 0xffedd5, 0.95);
+            playerGraphics.strokeCircle(
+              tilePosition.x * TILE_SIZE + TILE_SIZE / 2,
+              tilePosition.y * TILE_SIZE + TILE_SIZE / 2,
+              3,
+            );
+          };
 
           const selectTile = (pointer) => {
             const tileX = Math.floor(pointer.x / TILE_SIZE);
@@ -95,13 +117,9 @@ export default function PhaserMap({ mapVersion, onTileSelect }) {
             );
           }
 
-          this.input.on("pointerdown", selectTile);
-          this.input.on("pointermove", (pointer) => {
-            if (pointer.isDown) {
-              selectTile(pointer);
-            }
-          });
+          drawPlayer(playerTile);
 
+          this.input.on("pointerdown", selectTile);
           selectTile({ x: TILE_SIZE / 2, y: TILE_SIZE / 2 });
         }
       }
@@ -110,7 +128,7 @@ export default function PhaserMap({ mapVersion, onTileSelect }) {
         return;
       }
 
-      game = new Phaser.Game({
+      gameRef.current = new Phaser.Game({
         type: Phaser.AUTO,
         parent: containerRef.current,
         width: GRID_WIDTH * TILE_SIZE,
@@ -130,9 +148,33 @@ export default function PhaserMap({ mapVersion, onTileSelect }) {
 
     return () => {
       isMounted = false;
-      game?.destroy(true);
+      playerGraphicsRef.current = null;
+      gameRef.current?.destroy(true);
+      gameRef.current = null;
     };
   }, [mapVersion]);
+
+  useEffect(() => {
+    const playerGraphics = playerGraphicsRef.current;
+
+    if (!playerGraphics) {
+      return;
+    }
+
+    playerGraphics.clear();
+    playerGraphics.fillStyle(0xf97316, 1);
+    playerGraphics.fillCircle(
+      playerTile.x * TILE_SIZE + TILE_SIZE / 2,
+      playerTile.y * TILE_SIZE + TILE_SIZE / 2,
+      3,
+    );
+    playerGraphics.lineStyle(1, 0xffedd5, 0.95);
+    playerGraphics.strokeCircle(
+      playerTile.x * TILE_SIZE + TILE_SIZE / 2,
+      playerTile.y * TILE_SIZE + TILE_SIZE / 2,
+      3,
+    );
+  }, [playerTile]);
 
   return <div className="map-frame" ref={containerRef} />;
 }

@@ -47,7 +47,7 @@ export const terrainEvents = {
 
 export const MAP_STORAGE_KEY = "first-tribes-generated-map";
 
-const MAP_GENERATOR_VERSION = 4;
+const MAP_GENERATOR_VERSION = 5;
 
 function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -186,10 +186,22 @@ function createPath(start, end, width, height, wobbleChance) {
 }
 
 function paintPath(map, path, thickness, terrain, overwrite = true) {
-  const radius = Math.max(0, Math.floor((thickness - 1) / 2));
+  const startOffset = -Math.floor((thickness - 1) / 2);
+  const endOffset = startOffset + thickness - 1;
 
-  for (const point of path) {
-    paintCircle(map, point.x, point.y, radius, terrain, overwrite);
+  for (let index = 0; index < path.length; index += 1) {
+    const point = path[index];
+    const previousPoint = path[index - 1] ?? point;
+    const nextPoint = path[index + 1] ?? point;
+    const deltaX = nextPoint.x - previousPoint.x;
+    const deltaY = nextPoint.y - previousPoint.y;
+    const spreadHorizontally = Math.abs(deltaY) > Math.abs(deltaX);
+
+    for (let offset = startOffset; offset <= endOffset; offset += 1) {
+      const targetX = spreadHorizontally ? point.x + offset : point.x;
+      const targetY = spreadHorizontally ? point.y : point.y + offset;
+      setTerrain(map, targetX, targetY, terrain, overwrite);
+    }
   }
 }
 
@@ -245,7 +257,7 @@ function addRivers(map, width, height) {
     const start = createEdgePoint(width, height);
     const end = createOppositeEdgePoint(start, width, height);
     const path = createPath(start, end, width, height, 0.4);
-    const thickness = randomInt(1, 3);
+    const thickness = randomInt(2, 3);
     paintPath(map, path, thickness, "water");
   }
 }
