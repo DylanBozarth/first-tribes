@@ -19,10 +19,48 @@ const STARTING_RESOURCES = {
 const BUILD_GRID_SIZE = 5;
 const CAMPFIRE_CELL = Math.floor(BUILD_GRID_SIZE / 2);
 
-const DEFAULT_ALLOCATION = {
-  foodGathering: 34,
-  building: 33,
-  maintenance: 33,
+const BUILDERS_PER_BUILD_SPEED = 10;
+
+function rebalanceAllocation(current, newPopulation) {
+  if (newPopulation <= 0) {
+    return { foodGathering: 0, building: 0, maintenance: 0 };
+  }
+  const oldTotal =
+    current.foodGathering + current.building + current.maintenance;
+  if (oldTotal === newPopulation) {
+    return current;
+  }
+  if (oldTotal === 0) {
+    const base = Math.floor(newPopulation / 3);
+    const remainder = newPopulation - base * 3;
+    return {
+      foodGathering: base + (remainder > 0 ? 1 : 0),
+      building: base + (remainder > 1 ? 1 : 0),
+      maintenance: base,
+    };
+  }
+  const ratio = newPopulation / oldTotal;
+  const next = {
+    foodGathering: Math.floor(current.foodGathering * ratio),
+    building: Math.floor(current.building * ratio),
+    maintenance: Math.floor(current.maintenance * ratio),
+  };
+  let remainder =
+    newPopulation - next.foodGathering - next.building - next.maintenance;
+  const fillOrder = ["foodGathering", "maintenance", "building"];
+  let i = 0;
+  while (remainder > 0) {
+    next[fillOrder[i % fillOrder.length]] += 1;
+    remainder -= 1;
+    i += 1;
+  }
+  return next;
+}
+
+const DEFAULT_ALLOCATION_SEED = {
+  foodGathering: 1,
+  building: 1,
+  maintenance: 1,
 };
 
 const ALLOCATION_CATEGORIES = [
@@ -30,47 +68,96 @@ const ALLOCATION_CATEGORIES = [
     id: "foodGathering",
     name: "Food Gathering",
     icon: "🌾",
-    description: "Each gatherer produces 2 food/turn. Every pop eats 1 food/turn.",
+    description:
+      "Gatherer yield: 1.2 spring · 2 summer · 2.5 fall · 0 winter. Each pop eats 1/turn.",
   },
   {
     id: "building",
     name: "Building",
     icon: "🔨",
-    description: "Higher % = structures build faster.",
+    description: `Every ${BUILDERS_PER_BUILD_SPEED} builders add 1.0× to build speed.`,
   },
   {
     id: "maintenance",
     name: "Maintenance",
     icon: "🛠️",
     description:
-      "Keeps the tribe healthy. 25%+ prevents normal population loss.",
+      "Keeps the tribe alive. Need 25% of pop (50% in winter) or people die.",
   },
 ];
 
-const FOOD_PER_GATHERER = 2;
 const FOOD_PER_POP = 1;
 
-function buildSpeedFromAllocation(buildingPercent) {
-  return buildingPercent / 33;
+const SEASONS = ["spring", "summer", "fall", "winter"];
+const TURNS_PER_SEASON = 1;
+const SEASON_META = {
+  spring: {
+    name: "Spring",
+    icon: "🌱",
+    foodPerGatherer: 1.2,
+    maintenanceThreshold: 25,
+    accent: "#6ee7b7",
+    flavor: "Thaw. Gatherers only yield 1.2 food each.",
+  },
+  summer: {
+    name: "Summer",
+    icon: "☀️",
+    foodPerGatherer: 2,
+    maintenanceThreshold: 25,
+    accent: "#fde047",
+    flavor: "Long days. Steady harvest.",
+  },
+  fall: {
+    name: "Fall",
+    icon: "🍂",
+    foodPerGatherer: 2.5,
+    maintenanceThreshold: 25,
+    accent: "#fb923c",
+    flavor: "Abundance. Each gatherer yields 2.5 food.",
+  },
+  winter: {
+    name: "Winter",
+    icon: "❄️",
+    foodPerGatherer: 0,
+    maintenanceThreshold: 50,
+    accent: "#7dd3fc",
+    flavor: "The land sleeps. No food is gathered. Maintain 50%+ or people die.",
+  },
+};
+
+function getSeason(turn) {
+  const index = Math.floor((turn - 1) / TURNS_PER_SEASON) % SEASONS.length;
+  return SEASONS[index];
 }
 
-function gatherersFromAllocation(foodGatheringPercent, population) {
-  return Math.floor((population * foodGatheringPercent) / 100);
+function turnsUntilNextSeason(turn) {
+  const into = ((turn - 1) % TURNS_PER_SEASON) + 1;
+  return TURNS_PER_SEASON - into + 1;
 }
 
-function foodGainFromAllocation(foodGatheringPercent, population) {
-  return gatherersFromAllocation(foodGatheringPercent, population) *
-    FOOD_PER_GATHERER;
+function buildSpeedFromWorkers(builderCount) {
+  return builderCount / BUILDERS_PER_BUILD_SPEED;
+}
+
+function foodGainFromWorkers(gathererCount, season) {
+  return Math.floor(gathererCount * SEASON_META[season].foodPerGatherer);
 }
 
 function foodDrainFromPopulation(population) {
   return population * FOOD_PER_POP;
 }
 
-const MAINTENANCE_STABILITY_THRESHOLD = 25;
+function maintenanceRequired(population, season) {
+  if (population <= 0) {
+    return 0;
+  }
+  return Math.ceil(
+    (population * SEASON_META[season].maintenanceThreshold) / 100,
+  );
+}
 
-function normalPopDrainFromAllocation(maintenancePercent) {
-  return maintenancePercent >= MAINTENANCE_STABILITY_THRESHOLD
+function normalPopDrainFromWorkers(maintenanceCount, population, season) {
+  return maintenanceCount >= maintenanceRequired(population, season)
     ? 0
     : RESOURCE_DRAIN_PER_TURN;
 }
@@ -281,9 +368,15 @@ export default function App() {
   const [researchProgress, setResearchProgress] = useState(() => ({}));
   const [placedBuildings, setPlacedBuildings] = useState(() => ({}));
   const [activeBuildTool, setActiveBuildTool] = useState(null);
-  const [populationAllocation, setPopulationAllocation] = useState(
-    DEFAULT_ALLOCATION,
+  const [populationAllocation, setPopulationAllocation] = useState(() =>
+    rebalanceAllocation(DEFAULT_ALLOCATION_SEED, STARTING_RESOURCES.population),
   );
+
+  useEffect(() => {
+    setPopulationAllocation((current) =>
+      rebalanceAllocation(current, resources.population),
+    );
+  }, [resources.population]);
 
   useEffect(() => {
     if (!openMenu) {
@@ -326,18 +419,48 @@ export default function App() {
     !crossesWater &&
     selectedMoveCost <= movesLeft;
 
+  const season = getSeason(turn);
+  const seasonMeta = SEASON_META[season];
   const isStarving = resources.food <= 0;
+  const maintenanceNeeded = maintenanceRequired(resources.population, season);
   const populationDrain = isStarving
     ? STARVATION_POP_DRAIN
-    : normalPopDrainFromAllocation(populationAllocation.maintenance);
-  const buildMultiplier = buildSpeedFromAllocation(populationAllocation.building);
-  const gatherers = gatherersFromAllocation(
-    populationAllocation.foodGathering,
-    resources.population,
-  );
-  const foodGain = gatherers * FOOD_PER_GATHERER;
+    : normalPopDrainFromWorkers(
+        populationAllocation.maintenance,
+        resources.population,
+        season,
+      );
+  const buildMultiplier = buildSpeedFromWorkers(populationAllocation.building);
+  const gatherers = populationAllocation.foodGathering;
+  const foodGain = foodGainFromWorkers(gatherers, season);
   const foodDrain = foodDrainFromPopulation(resources.population);
   const netFood = foodGain - foodDrain;
+  const minGatherersToBreakEven =
+    seasonMeta.foodPerGatherer > 0
+      ? Math.ceil(resources.population / seasonMeta.foodPerGatherer)
+      : null;
+
+  let turnsUntilStarvation;
+  if (isStarving) {
+    turnsUntilStarvation = 0;
+  } else if (netFood >= 0) {
+    turnsUntilStarvation = null;
+  } else {
+    turnsUntilStarvation = Math.ceil(resources.food / -netFood);
+  }
+
+  const allocationMarkers = {
+    foodGathering:
+      minGatherersToBreakEven !== null &&
+      minGatherersToBreakEven <= resources.population
+        ? { value: minGatherersToBreakEven, label: "break even", variant: "food" }
+        : null,
+    building: null,
+    maintenance:
+      maintenanceNeeded > 0 && maintenanceNeeded <= resources.population
+        ? { value: maintenanceNeeded, label: "stable", variant: "stable" }
+        : null,
+  };
 
   const resetGame = () => {
     setSelectedTile(null);
@@ -350,31 +473,47 @@ export default function App() {
     setResearchProgress({});
     setPlacedBuildings({});
     setActiveBuildTool(null);
-    setPopulationAllocation(DEFAULT_ALLOCATION);
+    setPopulationAllocation(
+      rebalanceAllocation(DEFAULT_ALLOCATION_SEED, STARTING_RESOURCES.population),
+    );
     setOpenMenu(null);
   };
 
   const updateAllocation = (category, rawValue) => {
-    const value = Math.max(0, Math.min(100, Math.round(rawValue)));
+    const population = resources.population;
+    const value = Math.max(
+      0,
+      Math.min(population, Math.round(Number(rawValue) || 0)),
+    );
     setPopulationAllocation((current) => {
       const others = ALLOCATION_CATEGORIES
         .map((c) => c.id)
         .filter((id) => id !== category);
-      const remaining = 100 - value;
+      const remaining = population - value;
+      if (remaining <= 0) {
+        return {
+          [category]: value,
+          [others[0]]: 0,
+          [others[1]]: 0,
+        };
+      }
       const othersTotal = current[others[0]] + current[others[1]];
       if (othersTotal === 0) {
         const half = Math.floor(remaining / 2);
         return {
           [category]: value,
-          [others[0]]: half,
-          [others[1]]: remaining - half,
+          [others[0]]: half + (remaining - half * 2),
+          [others[1]]: half,
         };
       }
-      const share = Math.round((current[others[0]] / othersTotal) * remaining);
+      const share = Math.round(
+        (current[others[0]] / othersTotal) * remaining,
+      );
+      const clampedShare = Math.max(0, Math.min(remaining, share));
       return {
         [category]: value,
-        [others[0]]: share,
-        [others[1]]: remaining - share,
+        [others[0]]: clampedShare,
+        [others[1]]: remaining - clampedShare,
       };
     });
   };
@@ -437,13 +576,18 @@ export default function App() {
       return;
     }
 
+    const currentSeason = getSeason(turn);
     const drainPop = resources.food <= 0
       ? STARVATION_POP_DRAIN
-      : normalPopDrainFromAllocation(populationAllocation.maintenance);
+      : normalPopDrainFromWorkers(
+          populationAllocation.maintenance,
+          resources.population,
+          currentSeason,
+        );
     const nextPopulation = Math.max(0, resources.population - drainPop);
-    const turnFoodGain = foodGainFromAllocation(
+    const turnFoodGain = foodGainFromWorkers(
       populationAllocation.foodGathering,
-      resources.population,
+      currentSeason,
     );
     const turnFoodDrain = foodDrainFromPopulation(resources.population);
 
@@ -481,7 +625,7 @@ export default function App() {
       return next;
     });
 
-    const turnBuildMultiplier = buildSpeedFromAllocation(
+    const turnBuildMultiplier = buildSpeedFromWorkers(
       populationAllocation.building,
     );
     setPlacedBuildings((current) => {
@@ -516,12 +660,14 @@ export default function App() {
 
   return (
     <main className="game-shell">
-      <div className="map-stage">
+      <div className={`map-stage season-${season}`}>
         <PhaserMap
           mapVersion={mapVersion}
           onTileSelect={setSelectedTile}
           playerTile={playerTile}
+          season={season}
         />
+        <div className="map-season-vignette" aria-hidden="true" />
       </div>
 
       <div className="hud hud-top">
@@ -533,12 +679,46 @@ export default function App() {
           </div>
         </div>
 
+        <div
+          className={`season-indicator season-${season}`}
+          title={seasonMeta.flavor}
+        >
+          <span className="season-icon">{seasonMeta.icon}</span>
+          <div className="season-text">
+            <span className="season-name">{seasonMeta.name}</span>
+            <span className="season-progress">
+              next: {SEASON_META[getSeason(turn + 1)].name}
+            </span>
+          </div>
+        </div>
+
         <div className="resource-bar">
-          <div className="resource-card">
+          <div
+            className={`resource-card${
+              turnsUntilStarvation !== null && turnsUntilStarvation <= 2
+                ? " resource-card-alert"
+                : ""
+            }`}
+          >
             <span className="resource-icon resource-icon-food">🌾</span>
             <div className="resource-body">
               <span className="resource-label">Food</span>
               <strong className="resource-value">{resources.food}</strong>
+              {turnsUntilStarvation !== null ? (
+                <span className="resource-warning">
+                  {turnsUntilStarvation === 0
+                    ? "starving"
+                    : `starves in ${turnsUntilStarvation}t`}
+                </span>
+              ) : netFood > 0 ? (
+                <span className="resource-warning resource-warning-positive">
+                  growing +{netFood}/t
+                </span>
+              ) : (
+                <span className="resource-warning resource-warning-neutral">
+                  break-even
+                </span>
+              )}
             </div>
             <span
               className={`resource-rate${netFood >= 0 ? " positive" : ""}`}
@@ -891,28 +1071,81 @@ export default function App() {
                 <div className="allocation-header">
                   <div>
                     <span className="allocation-eyebrow">Labor</span>
-                    <h3 className="allocation-title">Population Distribution</h3>
+                    <h3 className="allocation-title">
+                      Workforce — {resources.population} total
+                    </h3>
+                    <p className="allocation-season">
+                      {seasonMeta.icon} {seasonMeta.name} —{" "}
+                      {seasonMeta.flavor}
+                    </p>
                   </div>
                   <div className="allocation-summary">
-                    <span>🔨 build ×{buildMultiplier.toFixed(2)}</span>
+                    <span>
+                      🔨 ×{buildMultiplier.toFixed(2)} ({populationAllocation.building} builder
+                      {populationAllocation.building === 1 ? "" : "s"})
+                    </span>
                     <span
                       className={netFood >= 0 ? "summary-positive" : "summary-negative"}
                     >
                       🌾 +{foodGain} / -{foodDrain} ({netFood >= 0 ? "+" : ""}
                       {netFood})
                     </span>
+                    <span
+                      className={
+                        minGatherersToBreakEven === null
+                          ? "summary-negative"
+                          : gatherers >= minGatherersToBreakEven
+                            ? "summary-positive"
+                            : "summary-negative"
+                      }
+                    >
+                      🧺{" "}
+                      {minGatherersToBreakEven === null
+                        ? "no food this season"
+                        : `break-even ≥ ${minGatherersToBreakEven} gatherer${
+                            minGatherersToBreakEven === 1 ? "" : "s"
+                          }`}
+                    </span>
+                    <span
+                      className={
+                        turnsUntilStarvation === null
+                          ? "summary-positive"
+                          : "summary-negative"
+                      }
+                    >
+                      ⏳{" "}
+                      {turnsUntilStarvation === null
+                        ? netFood > 0
+                          ? `food growing +${netFood}/t`
+                          : "food stable"
+                        : turnsUntilStarvation === 0
+                          ? "starving now"
+                          : `starves in ${turnsUntilStarvation} turn${
+                              turnsUntilStarvation === 1 ? "" : "s"
+                            }`}
+                    </span>
                     <span>
                       🛠️{" "}
-                      {populationAllocation.maintenance >=
-                      MAINTENANCE_STABILITY_THRESHOLD
-                        ? "stable pop"
-                        : `-${RESOURCE_DRAIN_PER_TURN} pop/turn`}
+                      {populationAllocation.maintenance >= maintenanceNeeded
+                        ? `stable (${populationAllocation.maintenance}/${maintenanceNeeded})`
+                        : `-${RESOURCE_DRAIN_PER_TURN} pop (${populationAllocation.maintenance}/${maintenanceNeeded})`}
                     </span>
                   </div>
                 </div>
                 <div className="allocation-rows">
                   {ALLOCATION_CATEGORIES.map((category) => {
                     const value = populationAllocation[category.id];
+                    const population = resources.population;
+                    const marker = allocationMarkers[category.id];
+                    const markerPercent =
+                      marker && population > 0
+                        ? (marker.value / population) * 100
+                        : null;
+                    const markerOffsetPx =
+                      markerPercent !== null
+                        ? (markerPercent * 18) / 100 - 9
+                        : 0;
+                    const meetsMarker = marker ? value >= marker.value : true;
                     return (
                       <div className="allocation-row" key={category.id}>
                         <label className="allocation-label">
@@ -922,24 +1155,57 @@ export default function App() {
                           <span className="allocation-name">
                             {category.name}
                           </span>
-                          <span className="allocation-value">{value}%</span>
+                          <span className="allocation-value">
+                            {value}
+                            <small>/{population}</small>
+                          </span>
                         </label>
-                        <input
-                          type="range"
-                          min="0"
-                          max="100"
-                          step="1"
-                          value={value}
-                          onChange={(e) =>
-                            updateAllocation(
-                              category.id,
-                              Number(e.target.value),
-                            )
-                          }
-                          disabled={gameOver}
-                          className="allocation-slider"
-                        />
-                        <p className="allocation-hint">{category.description}</p>
+                        <div className="allocation-slider-wrap">
+                          <input
+                            type="range"
+                            min="0"
+                            max={Math.max(0, population)}
+                            step="1"
+                            value={value}
+                            onChange={(e) =>
+                              updateAllocation(
+                                category.id,
+                                Number(e.target.value),
+                              )
+                            }
+                            disabled={gameOver || population <= 0}
+                            className="allocation-slider"
+                          />
+                          {marker && markerPercent !== null ? (
+                            <span
+                              className={`allocation-marker allocation-marker-${marker.variant}`}
+                              style={{
+                                left: `calc(${markerPercent}% - ${markerOffsetPx}px)`,
+                              }}
+                              title={`${marker.label}: ${marker.value}`}
+                            >
+                              <span className="allocation-marker-tick" />
+                              <span className="allocation-marker-label">
+                                {marker.label} ≥ {marker.value}
+                              </span>
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="allocation-hint-row">
+                          <p className="allocation-hint">
+                            {category.description}
+                          </p>
+                          {marker ? (
+                            <span
+                              className={`allocation-status${
+                                meetsMarker ? " met" : " unmet"
+                              }`}
+                            >
+                              {meetsMarker ? "✓" : "✗"} {marker.label} ≥{" "}
+                              {marker.value}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                     );
                   })}

@@ -54,6 +54,57 @@ p {
   z-index: 0;
 }
 
+.map-season-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: overlay;
+  transition: background 600ms ease;
+}
+
+.map-stage.season-spring .map-season-vignette {
+  background: radial-gradient(
+    circle at 50% 120%,
+    rgba(110, 231, 183, 0.22),
+    transparent 55%
+  );
+}
+
+.map-stage.season-summer .map-season-vignette {
+  background: radial-gradient(
+    circle at 50% -10%,
+    rgba(253, 224, 71, 0.18),
+    transparent 55%
+  );
+}
+
+.map-stage.season-fall .map-season-vignette {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(251, 146, 60, 0.12),
+    transparent 60%
+  ),
+  radial-gradient(
+    circle at 80% 20%,
+    rgba(234, 88, 12, 0.2),
+    transparent 50%
+  );
+}
+
+.map-stage.season-winter .map-season-vignette {
+  background: radial-gradient(
+    circle at 50% 0%,
+    rgba(226, 232, 240, 0.2),
+    transparent 55%
+  ),
+  linear-gradient(
+    to bottom,
+    rgba(125, 211, 252, 0.14),
+    transparent 30%
+  );
+}
+
 .map-frame {
   width: 100%;
   height: 100%;
@@ -141,6 +192,89 @@ p {
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: #94a3b8;
+}
+
+.season-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  box-shadow: var(--hud-shadow);
+  backdrop-filter: blur(12px);
+  transition:
+    border-color 240ms ease,
+    box-shadow 240ms ease;
+}
+
+.season-icon {
+  font-size: 1.5rem;
+  filter: drop-shadow(0 0 8px rgba(248, 250, 252, 0.2));
+}
+
+.season-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.season-name {
+  font-family: Georgia, serif;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+}
+
+.season-progress {
+  margin-top: 3px;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+  font-family: ui-monospace, monospace;
+}
+
+.season-indicator.season-spring {
+  border-color: rgba(110, 231, 183, 0.5);
+  box-shadow:
+    0 0 0 1px rgba(110, 231, 183, 0.3),
+    var(--hud-shadow);
+}
+.season-indicator.season-spring .season-name {
+  color: #6ee7b7;
+}
+
+.season-indicator.season-summer {
+  border-color: rgba(253, 224, 71, 0.5);
+  box-shadow:
+    0 0 0 1px rgba(253, 224, 71, 0.3),
+    var(--hud-shadow);
+}
+.season-indicator.season-summer .season-name {
+  color: #fde047;
+}
+
+.season-indicator.season-fall {
+  border-color: rgba(251, 146, 60, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(251, 146, 60, 0.3),
+    var(--hud-shadow);
+}
+.season-indicator.season-fall .season-name {
+  color: #fb923c;
+}
+
+.season-indicator.season-winter {
+  border-color: rgba(125, 211, 252, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.3),
+    0 0 22px rgba(125, 211, 252, 0.15),
+    var(--hud-shadow);
+}
+.season-indicator.season-winter .season-name {
+  color: #7dd3fc;
 }
 
 .resource-bar {
@@ -244,6 +378,24 @@ p {
   font-size: 0.78rem;
   font-weight: 700;
   font-family: ui-monospace, monospace;
+}
+
+.resource-warning {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fca5a5;
+}
+
+.resource-warning.resource-warning-positive {
+  color: #6ee7b7;
+}
+
+.resource-warning.resource-warning-neutral {
+  color: #cbd5e1;
 }
 
 .resource-rate.positive {
@@ -1175,6 +1327,13 @@ p {
   margin: 0;
 }
 
+.allocation-season {
+  margin: 4px 0 0;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
 .allocation-summary {
   display: flex;
   gap: 10px;
@@ -1231,9 +1390,22 @@ p {
   font-family: ui-monospace, monospace;
   font-size: 0.95rem;
   color: var(--accent);
-  min-width: 48px;
+  min-width: 72px;
   text-align: right;
   font-weight: 700;
+}
+
+.allocation-value small {
+  color: #94a3b8;
+  font-weight: 500;
+  margin-left: 2px;
+  font-size: 0.82rem;
+}
+
+.allocation-slider-wrap {
+  position: relative;
+  width: 100%;
+  padding: 10px 0 22px;
 }
 
 .allocation-slider {
@@ -1249,6 +1421,87 @@ p {
   );
   outline: none;
   cursor: pointer;
+  position: relative;
+  z-index: 1;
+}
+
+.allocation-marker {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  z-index: 0;
+}
+
+.allocation-marker-tick {
+  display: block;
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+}
+
+.allocation-marker-label {
+  font-size: 0.62rem;
+  font-family: ui-monospace, monospace;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+
+.allocation-marker-food .allocation-marker-tick {
+  background: #fde047;
+  box-shadow: 0 0 6px rgba(253, 224, 71, 0.55);
+}
+
+.allocation-marker-food .allocation-marker-label {
+  color: #fde047;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(253, 224, 71, 0.4);
+}
+
+.allocation-marker-stable .allocation-marker-tick {
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(110, 231, 183, 0.55);
+}
+
+.allocation-marker-stable .allocation-marker-label {
+  color: var(--accent);
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(110, 231, 183, 0.4);
+}
+
+.allocation-hint-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.allocation-status {
+  font-size: 0.74rem;
+  font-family: ui-monospace, monospace;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.allocation-status.met {
+  color: #bbf7d0;
+  background: rgba(110, 231, 183, 0.12);
+  border: 1px solid rgba(110, 231, 183, 0.4);
+}
+
+.allocation-status.unmet {
+  color: #fecaca;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.4);
 }
 
 .allocation-slider::-webkit-slider-thumb {
@@ -1284,6 +1537,8 @@ p {
   font-size: 0.78rem;
   padding-left: 38px;
   line-height: 1.4;
+  flex: 1;
+  min-width: 180px;
 }
 
 .build-grid {
