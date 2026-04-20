@@ -133,13 +133,27 @@ export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
         parent: containerRef.current,
         width: GRID_WIDTH * TILE_SIZE,
         height: GRID_HEIGHT * TILE_SIZE,
-        backgroundColor: "#0f172a",
+        backgroundColor: "#0b1120",
         scene: MapScene,
         scale: {
           mode: Phaser.Scale.FIT,
           autoCenter: Phaser.Scale.CENTER_BOTH,
+          parent: containerRef.current,
+          expandParent: false,
         },
       });
+    }
+
+    const handleResize = () => {
+      gameRef.current?.scale.refresh();
+    };
+
+    window.addEventListener("resize", handleResize);
+
+    let resizeObserver;
+    if (containerRef.current && typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(handleResize);
+      resizeObserver.observe(containerRef.current);
     }
 
     if (containerRef.current) {
@@ -148,6 +162,8 @@ export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
 
     return () => {
       isMounted = false;
+      window.removeEventListener("resize", handleResize);
+      resizeObserver?.disconnect();
       playerGraphicsRef.current = null;
       gameRef.current?.destroy(true);
       gameRef.current = null;
