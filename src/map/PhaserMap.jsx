@@ -44,7 +44,10 @@ export default function PhaserMap({
         }
 
         create() {
-          const map = getOrCreateMap(GRID_WIDTH, GRID_HEIGHT, mapVersion > 0);
+          // Always read the saved map — regeneration is owned by the app
+          // layer, which plants the home village before saving. If we forced
+          // a new map here, Phaser would overwrite the saved map and lose it.
+          const map = getOrCreateMap(GRID_WIDTH, GRID_HEIGHT, false);
           mapDataRef.current = map;
 
           const graphics = this.add.graphics();

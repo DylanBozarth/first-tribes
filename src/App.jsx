@@ -1,13 +1,23 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import PhaserMap from "./map/PhaserMap";
-import { getOrCreateMap, terrainPalette, terrainTypes } from "./map/generator";
+import Landscape from "./views/Landscape";
 import {
+  getOrCreateMap,
+  saveMap,
+  terrainPalette,
+  terrainTypes,
+} from "./map/generator";
+import {
+  NEED_DEFS,
+  NEED_MAX,
   STAT_DEFS,
   STAT_MIN,
   STAT_MAX,
   STAT_POINT_POOL,
+  adjustNeeds,
   createCharacter,
   defaultStats,
+  getNeed,
   getStat,
   totalSpent,
 } from "./character/character";
@@ -15,7 +25,99 @@ import {
 const GRID_SIZE = 100;
 const HAS_BOAT = false;
 const VISION_RADIUS = 6;
-const START_POSITION = { x: 50, y: 50 };
+const MAP_CENTER = { x: 50, y: 50 };
+
+const VILLAGE_EVENT_HINTS = ["camp", "wagon", "grove", "herd"];
+
+function isVillageTile(tile) {
+  const name = tile?.event?.name?.toLowerCase?.();
+  if (!name) {
+    return false;
+  }
+  return VILLAGE_EVENT_HINTS.some((hint) => name.includes(hint));
+}
+
+// Build a map with a planted home village and persist it so every re-read
+// (PhaserMap mount, Landscape lookup, next session) sees the same home.
+function prepareHomeMap(forceNew = false) {
+  const map = getOrCreateMap(GRID_SIZE, GRID_SIZE, forceNew);
+  const home = findOrPlantHomeVillage(map);
+  saveMap(map);
+  return {
+    map,
+    home: home ? { x: home.x, y: home.y } : { ...MAP_CENTER },
+  };
+}
+
+// Find a nearby village tile the player can call home. Falls back to planting
+// one at the closest grassland tile when the map didn't roll a suitable village.
+function findOrPlantHomeVillage(map) {
+  let nearest = null;
+  let nearestDist = Infinity;
+  let fallback = null;
+  let fallbackDist = Infinity;
+  for (const row of map) {
+    for (const tile of row) {
+      const dist =
+        Math.abs(tile.x - MAP_CENTER.x) + Math.abs(tile.y - MAP_CENTER.y);
+      if (isVillageTile(tile) && dist < nearestDist) {
+        nearest = tile;
+        nearestDist = dist;
+      }
+      if (tile.terrain === "grassland" && dist < fallbackDist) {
+        fallback = tile;
+        fallbackDist = dist;
+      }
+    }
+  }
+  if (nearest) {
+    nearest.isHomeVillage = true;
+    return nearest;
+  }
+  if (fallback) {
+    fallback.event = {
+      name: "home camp",
+      marker: "·",
+      color: "#f8fafc",
+    };
+    fallback.isHomeVillage = true;
+    return fallback;
+  }
+  return null;
+}
+
+const HOME_VILLAGERS = [
+  {
+    id: "elder",
+    name: "Mira the Elder",
+    role: "Elder",
+    icon: "🧓",
+    color: "#fcd34d",
+    x: 200,
+    y: 395,
+    blurb: "She knew your parents. She'll answer what she can.",
+  },
+  {
+    id: "smith",
+    name: "Dros the Smith",
+    role: "Smith",
+    icon: "🔨",
+    color: "#f97316",
+    x: 400,
+    y: 400,
+    blurb: "His hammer is the only clock the village keeps.",
+  },
+  {
+    id: "healer",
+    name: "Lin the Healer",
+    role: "Healer",
+    icon: "🌿",
+    color: "#86efac",
+    x: 600,
+    y: 395,
+    blurb: "She mends wounds and quiets fevers with equal patience.",
+  },
+];
 
 
 function tilesInRadius(center, radius) {
@@ -85,20 +187,17 @@ export default function App() {
   const [screen, setScreen] = useState("menu");
   const [mapVersion, setMapVersion] = useState(0);
   const [selectedTile, setSelectedTile] = useState(null);
-  const [playerTile, setPlayerTile] = useState(START_POSITION);
-  const [mapTiles, setMapTiles] = useState(() =>
-    getOrCreateMap(GRID_SIZE, GRID_SIZE),
-  );
+  const [initialPrep] = useState(() => prepareHomeMap(false));
+  const [playerTile, setPlayerTile] = useState(initialPrep.home);
+  const [mapTiles, setMapTiles] = useState(initialPrep.map);
   const [exploredTiles, setExploredTiles] = useState(() =>
-    tilesInRadius(START_POSITION, VISION_RADIUS),
+    tilesInRadius(initialPrep.home, VISION_RADIUS),
   );
   const [character, setCharacter] = useState(null);
   const [draftSex, setDraftSex] = useState("male");
   const [draftStats, setDraftStats] = useState(defaultStats);
-
-  useEffect(() => {
-    setMapTiles(getOrCreateMap(GRID_SIZE, GRID_SIZE, mapVersion > 0));
-  }, [mapVersion]);
+  const [playView, setPlayView] = useState("default");
+  const [selectedVillager, setSelectedVillager] = useState(null);
 
   const openCharacterCreator = () => {
     setDraftSex("male");
@@ -107,11 +206,15 @@ export default function App() {
   };
 
   const confirmCharacter = () => {
+    const { map, home } = prepareHomeMap(true);
+    setMapTiles(map);
+    setMapVersion((current) => current + 1);
     setCharacter(createCharacter(draftSex, draftStats));
     setSelectedTile(null);
-    setPlayerTile(START_POSITION);
-    setExploredTiles(tilesInRadius(START_POSITION, VISION_RADIUS));
-    setMapVersion((current) => current + 1);
+    setSelectedVillager(null);
+    setPlayerTile(home);
+    setExploredTiles(tilesInRadius(home, VISION_RADIUS));
+    setPlayView("default");
     setScreen("play");
   };
 
@@ -304,10 +407,13 @@ export default function App() {
   const canMove = selectedTile && selectedDistance > 0 && !crossesWater;
 
   const regenerateMap = () => {
+    const { map, home } = prepareHomeMap(true);
+    setMapTiles(map);
     setMapVersion((current) => current + 1);
     setSelectedTile(null);
-    setPlayerTile(START_POSITION);
-    setExploredTiles(tilesInRadius(START_POSITION, VISION_RADIUS));
+    setSelectedVillager(null);
+    setPlayerTile(home);
+    setExploredTiles(tilesInRadius(home, VISION_RADIUS));
   };
 
   const moveToSelectedTile = () => {
@@ -323,11 +429,73 @@ export default function App() {
       }
       return merged;
     });
+    // Drain needs in proportion to how hard the journey was.
+    setCharacter((current) =>
+      current
+        ? adjustNeeds(current, {
+            hunger: -Math.ceil(selectedMoveCost * 0.6),
+            thirst: -Math.ceil(selectedMoveCost * 0.8),
+            fatigue: -Math.ceil(selectedMoveCost * 1.0),
+          })
+        : current,
+    );
+  };
+
+  const mapOpen = playView === "map";
+  const toggleMap = () => {
+    setPlayView((current) => (current === "map" ? "default" : "map"));
   };
 
   return (
     <main className="game-shell">
-      <div className="map-stage">
+      {playView === "default" ? (
+        <div className="default-view">
+          <Landscape
+            tile={mapTiles[playerTile.y]?.[playerTile.x]}
+            villagers={
+              mapTiles[playerTile.y]?.[playerTile.x]?.isHomeVillage
+                ? HOME_VILLAGERS
+                : null
+            }
+            onVillagerClick={setSelectedVillager}
+            selectedVillagerId={selectedVillager?.id ?? null}
+          />
+          {selectedVillager ? (
+            <aside className="hud villager-panel">
+              <header className="villager-panel-head">
+                <span
+                  className="villager-panel-icon"
+                  style={{ color: selectedVillager.color }}
+                >
+                  {selectedVillager.icon}
+                </span>
+                <div>
+                  <h2 className="villager-panel-name">
+                    {selectedVillager.name}
+                  </h2>
+                  <span className="villager-panel-role">
+                    {selectedVillager.role}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="villager-panel-close"
+                  onClick={() => setSelectedVillager(null)}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </header>
+              <p className="villager-panel-blurb">{selectedVillager.blurb}</p>
+            </aside>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div
+        className="map-stage"
+        style={{ display: mapOpen ? "block" : "none" }}
+      >
         <PhaserMap
           mapVersion={mapVersion}
           onTileSelect={setSelectedTile}
@@ -349,35 +517,73 @@ export default function App() {
         </div>
 
         {character ? (
-          <div className="hud-stats">
-            <span className="hud-stats-sex" title={character.sex}>
-              {character.sex === "female" ? "♀" : "♂"}
-            </span>
-            {STAT_DEFS.map((def) => {
-              const value = getStat(character, def.id);
-              return (
-                <span
-                  key={def.id}
-                  className="hud-stat"
-                  title={`${def.name}: ${value}`}
-                >
-                  <span className="hud-stat-icon">{def.icon}</span>
-                  <span className="hud-stat-value">{value}</span>
-                </span>
-              );
-            })}
+          <div className="hud-character">
+            <div className="hud-stats">
+              <span className="hud-stats-sex" title={character.sex}>
+                {character.sex === "female" ? "♀" : "♂"}
+              </span>
+              {STAT_DEFS.map((def) => {
+                const value = getStat(character, def.id);
+                return (
+                  <span
+                    key={def.id}
+                    className="hud-stat"
+                    title={`${def.name}: ${value}`}
+                  >
+                    <span className="hud-stat-icon">{def.icon}</span>
+                    <span className="hud-stat-value">{value}</span>
+                  </span>
+                );
+              })}
+            </div>
+            <div className="hud-needs">
+              {NEED_DEFS.map((def) => {
+                const value = getNeed(character, def.id);
+                const pct = (value / NEED_MAX) * 100;
+                const low = value < 25;
+                return (
+                  <div
+                    key={def.id}
+                    className={`hud-need${low ? " hud-need-low" : ""}`}
+                    title={`${def.name}: ${value}/${NEED_MAX}`}
+                  >
+                    <span className="hud-need-icon">{def.icon}</span>
+                    <div className="hud-need-bar">
+                      <div
+                        className="hud-need-fill"
+                        style={{
+                          width: `${pct}%`,
+                          background: def.tone,
+                        }}
+                      />
+                    </div>
+                    <span className="hud-need-value">{value}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ) : null}
 
         <div className="hud-actions">
           <button
-            className="icon-button"
+            className={`icon-button${mapOpen ? " active" : ""}`}
             type="button"
-            onClick={regenerateMap}
-            title="Generate new map"
+            onClick={toggleMap}
+            title={mapOpen ? "Close map" : "Open map"}
           >
-            ⟳
+            🗺
           </button>
+          {mapOpen ? (
+            <button
+              className="icon-button"
+              type="button"
+              onClick={regenerateMap}
+              title="Generate new map"
+            >
+              ⟳
+            </button>
+          ) : null}
           <button
             className="icon-button"
             type="button"
@@ -389,6 +595,7 @@ export default function App() {
         </div>
       </div>
 
+      {mapOpen ? (
       <aside className="hud tile-panel">
         <div className="tile-panel-header">
           <h2>Selected Tile</h2>
@@ -463,8 +670,7 @@ export default function App() {
           </p>
         )}
       </aside>
-
-      
+      ) : null}
     </main>
   );
 }

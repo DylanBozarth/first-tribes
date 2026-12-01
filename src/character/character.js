@@ -85,6 +85,7 @@ export function createCharacter(sex, stats) {
     languages: defaultLanguages(),
     injuries: [],
     effects: [],
+    needs: defaultNeeds(),
   };
 }
 
@@ -343,5 +344,88 @@ export function getStatModifiers(character, statId) {
     delta += effect.statMods?.[statId] ?? 0;
   }
   return delta;
+}
+
+// ============================================================================
+// Needs: hunger, thirst, fatigue
+// ============================================================================
+//
+// Each need is an integer 0–100. 100 means fully sated / rested. Actions
+// drain them; eating / drinking / resting restore them. Content that wants to
+// react to starvation or exhaustion should read via `getNeed`.
+
+export const NEED_DEFS = [
+  {
+    id: "hunger",
+    name: "Hunger",
+    icon: "🍖",
+    tone: "#f97316",
+    description: "How well-fed the character is.",
+  },
+  {
+    id: "thirst",
+    name: "Thirst",
+    icon: "💧",
+    tone: "#38bdf8",
+    description: "How hydrated the character is.",
+  },
+  {
+    id: "fatigue",
+    name: "Fatigue",
+    icon: "😴",
+    tone: "#a855f7",
+    description: "How rested the character is.",
+  },
+];
+
+export const NEED_MIN = 0;
+export const NEED_MAX = 100;
+
+export function defaultNeeds() {
+  const needs = {};
+  for (const def of NEED_DEFS) {
+    needs[def.id] = NEED_MAX;
+  }
+  return needs;
+}
+
+function clampNeed(value) {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  if (value < NEED_MIN) {
+    return NEED_MIN;
+  }
+  if (value > NEED_MAX) {
+    return NEED_MAX;
+  }
+  return Math.round(value);
+}
+
+export function getNeed(character, needId) {
+  return character?.needs?.[needId] ?? 0;
+}
+
+export function setNeed(character, needId, value) {
+  return {
+    ...character,
+    needs: { ...(character.needs ?? {}), [needId]: clampNeed(value) },
+  };
+}
+
+// delta positive = restore (eat, drink, rest), negative = drain.
+export function adjustNeed(character, needId, delta) {
+  return setNeed(character, needId, getNeed(character, needId) + delta);
+}
+
+// Apply several deltas at once: adjustNeeds(ch, { hunger: -2, thirst: -3 })
+export function adjustNeeds(character, deltas) {
+  const next = { ...(character.needs ?? {}) };
+  for (const def of NEED_DEFS) {
+    if (deltas[def.id] !== undefined) {
+      next[def.id] = clampNeed((next[def.id] ?? 0) + deltas[def.id]);
+    }
+  }
+  return { ...character, needs: next };
 }
 
