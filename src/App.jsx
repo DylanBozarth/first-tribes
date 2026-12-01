@@ -1,11 +1,22 @@
 import { useEffect, useState } from "react";
 import PhaserMap from "./map/PhaserMap";
 import { getOrCreateMap, terrainPalette, terrainTypes } from "./map/generator";
+import {
+  STAT_DEFS,
+  STAT_MIN,
+  STAT_MAX,
+  STAT_POINT_POOL,
+  createCharacter,
+  defaultStats,
+  getStat,
+  totalSpent,
+} from "./character/character";
 
 const GRID_SIZE = 100;
 const HAS_BOAT = false;
 const VISION_RADIUS = 6;
 const START_POSITION = { x: 50, y: 50 };
+
 
 function tilesInRadius(center, radius) {
   const set = new Set();
@@ -81,13 +92,22 @@ export default function App() {
   const [exploredTiles, setExploredTiles] = useState(() =>
     tilesInRadius(START_POSITION, VISION_RADIUS),
   );
-  const [legendOpen, setLegendOpen] = useState(false);
+  const [character, setCharacter] = useState(null);
+  const [draftSex, setDraftSex] = useState("male");
+  const [draftStats, setDraftStats] = useState(defaultStats);
 
   useEffect(() => {
     setMapTiles(getOrCreateMap(GRID_SIZE, GRID_SIZE, mapVersion > 0));
   }, [mapVersion]);
 
-  const startNewGame = () => {
+  const openCharacterCreator = () => {
+    setDraftSex("male");
+    setDraftStats(defaultStats());
+    setScreen("create");
+  };
+
+  const confirmCharacter = () => {
+    setCharacter(createCharacter(draftSex, draftStats));
     setSelectedTile(null);
     setPlayerTile(START_POSITION);
     setExploredTiles(tilesInRadius(START_POSITION, VISION_RADIUS));
@@ -95,9 +115,143 @@ export default function App() {
     setScreen("play");
   };
 
+  const adjustStat = (id, delta) => {
+    setDraftStats((current) => {
+      const nextValue = current[id] + delta;
+      if (nextValue < STAT_MIN || nextValue > STAT_MAX) {
+        return current;
+      }
+      const projected = { ...current, [id]: nextValue };
+      if (totalSpent(projected) > STAT_POINT_POOL) {
+        return current;
+      }
+      return projected;
+    });
+  };
+
+  const resetDraftStats = () => {
+    setDraftStats(defaultStats());
+  };
+
   const returnToMenu = () => {
     setScreen("menu");
   };
+
+  if (screen === "create") {
+    const spent = totalSpent(draftStats);
+    const remaining = STAT_POINT_POOL - spent;
+    return (
+      <main className="menu-shell">
+        <div className="creator">
+          <header className="creator-header">
+            <span className="menu-eyebrow">Character</span>
+            <h1 className="main-menu-title">Who are you?</h1>
+            <p className="creator-lede">
+              Choose your form and shape your talents. {remaining} point
+              {remaining === 1 ? "" : "s"} remain.
+            </p>
+          </header>
+
+          <section className="creator-section">
+            <h2 className="creator-section-title">Sex</h2>
+            <div className="creator-sex-row">
+              {[
+                { id: "male", label: "Male", icon: "♂" },
+                { id: "female", label: "Female", icon: "♀" },
+              ].map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`creator-sex-button${
+                    draftSex === option.id ? " active" : ""
+                  }`}
+                  onClick={() => setDraftSex(option.id)}
+                >
+                  <span className="creator-sex-icon">{option.icon}</span>
+                  <span className="creator-sex-label">{option.label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="creator-section">
+            <div className="creator-section-head">
+              <h2 className="creator-section-title">Attributes</h2>
+              <div className="creator-pool">
+                <span className="creator-pool-label">Points left</span>
+                <span className="creator-pool-value">{remaining}</span>
+              </div>
+            </div>
+            <ul className="creator-stat-list">
+              {STAT_DEFS.map((def) => {
+                const value = draftStats[def.id];
+                const canIncrease = value < STAT_MAX && remaining > 0;
+                const canDecrease = value > STAT_MIN;
+                return (
+                  <li key={def.id} className="creator-stat-row">
+                    <div className="creator-stat-head">
+                      <span className="creator-stat-icon">{def.icon}</span>
+                      <div className="creator-stat-text">
+                        <span className="creator-stat-name">{def.name}</span>
+                        <span className="creator-stat-description">
+                          {def.description}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="creator-stat-controls">
+                      <button
+                        type="button"
+                        className="creator-stat-button"
+                        onClick={() => adjustStat(def.id, -1)}
+                        disabled={!canDecrease}
+                        aria-label={`Decrease ${def.name}`}
+                      >
+                        −
+                      </button>
+                      <span className="creator-stat-value">{value}</span>
+                      <button
+                        type="button"
+                        className="creator-stat-button"
+                        onClick={() => adjustStat(def.id, 1)}
+                        disabled={!canIncrease}
+                        aria-label={`Increase ${def.name}`}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <footer className="creator-footer">
+            <button
+              type="button"
+              className="main-menu-button"
+              onClick={returnToMenu}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              className="main-menu-button"
+              onClick={resetDraftStats}
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              className="main-menu-button primary"
+              onClick={confirmCharacter}
+            >
+              Begin Journey
+            </button>
+          </footer>
+        </div>
+      </main>
+    );
+  }
 
   if (screen === "menu") {
     return (
@@ -112,7 +266,7 @@ export default function App() {
             <button
               type="button"
               className="main-menu-button primary"
-              onClick={startNewGame}
+              onClick={openCharacterCreator}
             >
               New Game
             </button>
@@ -193,6 +347,27 @@ export default function App() {
             </span>
           </div>
         </div>
+
+        {character ? (
+          <div className="hud-stats">
+            <span className="hud-stats-sex" title={character.sex}>
+              {character.sex === "female" ? "♀" : "♂"}
+            </span>
+            {STAT_DEFS.map((def) => {
+              const value = getStat(character, def.id);
+              return (
+                <span
+                  key={def.id}
+                  className="hud-stat"
+                  title={`${def.name}: ${value}`}
+                >
+                  <span className="hud-stat-icon">{def.icon}</span>
+                  <span className="hud-stat-value">{value}</span>
+                </span>
+              );
+            })}
+          </div>
+        ) : null}
 
         <div className="hud-actions">
           <button
@@ -289,31 +464,7 @@ export default function App() {
         )}
       </aside>
 
-      <div className="hud hud-bottom">
-        <div className={`legend-panel${legendOpen ? " open" : ""}`}>
-          <button
-            type="button"
-            className="legend-toggle"
-            onClick={() => setLegendOpen((open) => !open)}
-          >
-            <span>Legend</span>
-            <span className="legend-toggle-caret">{legendOpen ? "▾" : "▴"}</span>
-          </button>
-          {legendOpen ? (
-            <div className="legend">
-              {terrainTypes.map((terrain) => (
-                <div className="legend-item" key={terrain}>
-                  <span
-                    className="legend-swatch"
-                    style={{ backgroundColor: terrainPalette[terrain].css }}
-                  />
-                  <span className="legend-label">{terrain}</span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </div>
+      
     </main>
   );
 }
