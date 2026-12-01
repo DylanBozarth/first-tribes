@@ -9,13 +9,27 @@ function isWaterTile(tile) {
   return tile.terrain === "water";
 }
 
-export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
+export default function PhaserMap({
+  mapVersion,
+  onTileSelect,
+  playerTile,
+  exploredTiles,
+  visionRadius = 6,
+}) {
   const containerRef = useRef(null);
   const gameRef = useRef(null);
   const playerGraphicsRef = useRef(null);
   const terrainGraphicsRef = useRef(null);
+  const fogGraphicsRef = useRef(null);
   const mapDataRef = useRef(null);
   const phaserRef = useRef(null);
+  const exploredRef = useRef(exploredTiles);
+  const playerTileRef = useRef(playerTile);
+  const visionRadiusRef = useRef(visionRadius);
+
+  exploredRef.current = exploredTiles;
+  playerTileRef.current = playerTile;
+  visionRadiusRef.current = visionRadius;
 
   useEffect(() => {
     let isMounted = true;
@@ -35,12 +49,13 @@ export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
 
           const graphics = this.add.graphics();
           terrainGraphicsRef.current = graphics;
-          const gridGraphics = this.add.graphics();
           const eventGraphics = this.add.graphics();
+          const fogGraphics = this.add.graphics();
           const selectedGraphics = this.add.graphics();
           const playerGraphics = this.add.graphics();
 
           playerGraphicsRef.current = playerGraphics;
+          fogGraphicsRef.current = fogGraphics;
 
           const drawTerrain = () => {
             graphics.clear();
@@ -96,9 +111,20 @@ export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
 
           drawTerrain();
 
-          for (const row of map) {
-            for (const tile of row) {
-              if (tile.event) {
+          const drawEvents = () => {
+            eventGraphics.clear();
+            const explored = exploredRef.current;
+            if (!explored) {
+              return;
+            }
+            for (const row of map) {
+              for (const tile of row) {
+                if (!tile.event) {
+                  continue;
+                }
+                if (!explored.has(`${tile.x},${tile.y}`)) {
+                  continue;
+                }
                 eventGraphics.fillStyle(0x111827, 0.95);
                 eventGraphics.fillCircle(
                   tile.x * TILE_SIZE + TILE_SIZE / 2,
@@ -113,32 +139,43 @@ export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
                 );
               }
             }
-          }
+          };
 
-          gridGraphics.lineStyle(1, 0x0f172a, 0.45);
+          const drawFog = () => {
+            fogGraphics.clear();
+            const explored = exploredRef.current;
+            const player = playerTileRef.current;
+            const radius = visionRadiusRef.current;
+            const radiusSq = radius * radius;
+            for (let y = 0; y < GRID_HEIGHT; y += 1) {
+              for (let x = 0; x < GRID_WIDTH; x += 1) {
+                const dx = x - player.x;
+                const dy = y - player.y;
+                const inVision = dx * dx + dy * dy <= radiusSq;
+                if (inVision) {
+                  continue;
+                }
+                const isExplored = explored?.has(`${x},${y}`);
+                const alpha = isExplored ? 0.55 : 1;
+                fogGraphics.fillStyle(0x000000, alpha);
+                fogGraphics.fillRect(
+                  x * TILE_SIZE,
+                  y * TILE_SIZE,
+                  TILE_SIZE,
+                  TILE_SIZE,
+                );
+              }
+            }
+          };
 
-          for (let x = 0; x <= GRID_WIDTH; x += 1) {
-            gridGraphics.lineBetween(
-              x * TILE_SIZE,
-              0,
-              x * TILE_SIZE,
-              GRID_HEIGHT * TILE_SIZE,
-            );
-          }
+          this.redrawEvents = drawEvents;
+          this.redrawFog = drawFog;
 
-          for (let y = 0; y <= GRID_HEIGHT; y += 1) {
-            gridGraphics.lineBetween(
-              0,
-              y * TILE_SIZE,
-              GRID_WIDTH * TILE_SIZE,
-              y * TILE_SIZE,
-            );
-          }
-
+          drawEvents();
+          drawFog();
           drawPlayer(playerTile);
 
           this.input.on("pointerdown", selectTile);
-          selectTile({ x: TILE_SIZE / 2, y: TILE_SIZE / 2 });
         }
       }
 
@@ -211,6 +248,12 @@ export default function PhaserMap({ mapVersion, onTileSelect, playerTile }) {
       3,
     );
   }, [playerTile]);
+
+  useEffect(() => {
+    const scene = gameRef.current?.scene.getScene("map-scene");
+    scene?.redrawFog?.();
+    scene?.redrawEvents?.();
+  }, [playerTile, exploredTiles, visionRadius]);
 
   return <div className="map-frame" ref={containerRef} />;
 }

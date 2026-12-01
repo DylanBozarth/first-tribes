@@ -391,6 +391,112 @@ p {
   color: #e2e8f0;
 }
 
+/* Main menu */
+.menu-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 25% 15%, rgba(56, 189, 248, 0.14), transparent 45%),
+    radial-gradient(circle at 75% 85%, rgba(110, 231, 183, 0.14), transparent 50%),
+    #050b16;
+}
+
+.main-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 36px;
+  padding: 48px 56px;
+  border-radius: 24px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  box-shadow: var(--hud-shadow);
+  backdrop-filter: blur(16px);
+  min-width: 320px;
+}
+
+.main-menu-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.main-menu-brand .brand-mark {
+  width: 56px;
+  height: 56px;
+  font-size: 2rem;
+  border-radius: 14px;
+}
+
+.main-menu-title {
+  font-family: Georgia, serif;
+  font-size: 2.2rem;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+.main-menu-subtitle {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.main-menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.main-menu-button {
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--hud-border);
+  background: rgba(30, 41, 59, 0.75);
+  color: #f8fafc;
+  cursor: pointer;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.9rem;
+  transition:
+    transform 120ms ease,
+    background 120ms ease,
+    border-color 120ms ease,
+    filter 120ms ease;
+}
+
+.main-menu-button:hover:not(:disabled) {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(110, 231, 183, 0.45);
+  transform: translateY(-1px);
+}
+
+.main-menu-button.primary {
+  background: linear-gradient(135deg, #38bdf8, #6ee7b7);
+  color: #052e2b;
+  border: 0;
+  box-shadow: 0 10px 24px rgba(56, 189, 248, 0.3);
+}
+
+.main-menu-button.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.main-menu-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 @media (max-width: 900px) {
   .hud-top {
     flex-wrap: wrap;

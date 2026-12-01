@@ -4,6 +4,27 @@ import { getOrCreateMap, terrainPalette, terrainTypes } from "./map/generator";
 
 const GRID_SIZE = 100;
 const HAS_BOAT = false;
+const VISION_RADIUS = 6;
+const START_POSITION = { x: 50, y: 50 };
+
+function tilesInRadius(center, radius) {
+  const set = new Set();
+  const radiusSq = radius * radius;
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      if (dx * dx + dy * dy > radiusSq) {
+        continue;
+      }
+      const nx = center.x + dx;
+      const ny = center.y + dy;
+      if (nx < 0 || nx >= GRID_SIZE || ny < 0 || ny >= GRID_SIZE) {
+        continue;
+      }
+      set.add(`${nx},${ny}`);
+    }
+  }
+  return set;
+}
 
 const terrainMoveCost = {
   water: Infinity,
@@ -50,17 +71,64 @@ function getLineTiles(start, end, map) {
 }
 
 export default function App() {
+  const [screen, setScreen] = useState("menu");
   const [mapVersion, setMapVersion] = useState(0);
   const [selectedTile, setSelectedTile] = useState(null);
-  const [playerTile, setPlayerTile] = useState({ x: 50, y: 50 });
+  const [playerTile, setPlayerTile] = useState(START_POSITION);
   const [mapTiles, setMapTiles] = useState(() =>
     getOrCreateMap(GRID_SIZE, GRID_SIZE),
+  );
+  const [exploredTiles, setExploredTiles] = useState(() =>
+    tilesInRadius(START_POSITION, VISION_RADIUS),
   );
   const [legendOpen, setLegendOpen] = useState(false);
 
   useEffect(() => {
     setMapTiles(getOrCreateMap(GRID_SIZE, GRID_SIZE, mapVersion > 0));
   }, [mapVersion]);
+
+  const startNewGame = () => {
+    setSelectedTile(null);
+    setPlayerTile(START_POSITION);
+    setExploredTiles(tilesInRadius(START_POSITION, VISION_RADIUS));
+    setMapVersion((current) => current + 1);
+    setScreen("play");
+  };
+
+  const returnToMenu = () => {
+    setScreen("menu");
+  };
+
+  if (screen === "menu") {
+    return (
+      <main className="menu-shell">
+        <div className="main-menu">
+          <div className="main-menu-brand">
+            <span className="brand-mark">◆</span>
+            <h1 className="main-menu-title">First Tribes</h1>
+            <p className="main-menu-subtitle">A wanderer's world</p>
+          </div>
+          <div className="main-menu-buttons">
+            <button
+              type="button"
+              className="main-menu-button primary"
+              onClick={startNewGame}
+            >
+              New Game
+            </button>
+            <button
+              type="button"
+              className="main-menu-button"
+              disabled
+              title="Not implemented yet"
+            >
+              Load Game
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   const selectedDistance = selectedTile
     ? Math.abs(selectedTile.x - playerTile.x) +
@@ -84,14 +152,23 @@ export default function App() {
   const regenerateMap = () => {
     setMapVersion((current) => current + 1);
     setSelectedTile(null);
-    setPlayerTile({ x: 50, y: 50 });
+    setPlayerTile(START_POSITION);
+    setExploredTiles(tilesInRadius(START_POSITION, VISION_RADIUS));
   };
 
   const moveToSelectedTile = () => {
     if (!canMove) {
       return;
     }
-    setPlayerTile({ x: selectedTile.x, y: selectedTile.y });
+    const next = { x: selectedTile.x, y: selectedTile.y };
+    setPlayerTile(next);
+    setExploredTiles((current) => {
+      const merged = new Set(current);
+      for (const key of tilesInRadius(next, VISION_RADIUS)) {
+        merged.add(key);
+      }
+      return merged;
+    });
   };
 
   return (
@@ -101,6 +178,8 @@ export default function App() {
           mapVersion={mapVersion}
           onTileSelect={setSelectedTile}
           playerTile={playerTile}
+          exploredTiles={exploredTiles}
+          visionRadius={VISION_RADIUS}
         />
       </div>
 
@@ -123,6 +202,14 @@ export default function App() {
             title="Generate new map"
           >
             ⟳
+          </button>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={returnToMenu}
+            title="Back to main menu"
+          >
+            ☰
           </button>
         </div>
       </div>
