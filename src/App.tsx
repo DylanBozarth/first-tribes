@@ -1,9 +1,9 @@
 import { Hud } from './UI/hud';
 import { BattleModal } from './UI/battle-modal';
+import { ArmyBar } from './UI/army-bar';
 import { CampaignMap } from './map/campaign-map';
 import { SettlementPanel } from './menus/settlements/settlement-panel';
 import { GeneralPanel } from './menus/military/general-panel';
-import './App.css';
 
 function App() {
   return (
@@ -14,6 +14,7 @@ function App() {
       </main>
       <SettlementPanel />
       <GeneralPanel />
+      <ArmyBar />
       <BattleModal />
     </div>
   );

@@ -14,6 +14,19 @@ const playerSettlement = {
   recruitQueue: [],
 };
 
+const neutralSettlements = [
+  { id: 'settlement-neutral-nw', name: 'Stonebrook', coord: { col: 2, row: 2 } },
+  { id: 'settlement-neutral-ne', name: 'Ashvale', coord: { col: 12, row: 2 } },
+  { id: 'settlement-neutral-sw', name: 'Willowford', coord: { col: 2, row: 9 } },
+  { id: 'settlement-neutral-se', name: 'Ironfen', coord: { col: 12, row: 9 } },
+].map((s) => ({
+  ...s,
+  faction: 'neutral' as const,
+  buildings: [],
+  buildQueue: [],
+  recruitQueue: [],
+}));
+
 const playerGeneral = {
   id: 'general-player-1',
   name: 'Your General',
@@ -55,7 +68,7 @@ export function createInitialState(): GameState {
     mapHeight: MAP_HEIGHT,
     turn: 1,
     resources: { food: 0, materials: 0, gold: 0 },
-    settlements: [playerSettlement],
+    settlements: [playerSettlement, ...neutralSettlements],
     generals: [playerGeneral, outlawGeneral],
     selectedGeneralId: null,
     selectedSettlementId: null,

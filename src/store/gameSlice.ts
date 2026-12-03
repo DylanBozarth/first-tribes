@@ -94,7 +94,9 @@ const gameSlice = createSlice({
       const generalOnTarget = state.generals.find(
         (g) => g.faction === 'player' && sameHex(g.coord, target),
       );
-      const settlementOnTarget = state.settlements.find((s) => sameHex(s.coord, target));
+      const settlementOnTarget = state.settlements.find(
+        (s) => s.faction === 'player' && sameHex(s.coord, target),
+      );
 
       if (
         generalOnTarget &&
@@ -177,23 +179,23 @@ const gameSlice = createSlice({
         }
         settlement.buildQueue = stillBuilding;
 
-        const stillRecruiting: typeof settlement.recruitQueue = [];
-        for (const order of settlement.recruitQueue) {
-          const remaining = order.turnsRemaining - 1;
+        if (settlement.recruitQueue.length > 0) {
+          const head = settlement.recruitQueue[0];
+          const remaining = head.turnsRemaining - 1;
           if (remaining <= 0) {
             const general = state.generals.find(
               (g) => g.faction === 'player' && sameHex(g.coord, settlement.coord),
             );
             if (general) {
-              general.subUnits.push({ id: nextId('unit'), kind: order.kind });
+              general.subUnits.push({ id: nextId('unit'), kind: head.kind });
+              settlement.recruitQueue.shift();
             } else {
-              stillRecruiting.push({ ...order, turnsRemaining: 1 });
+              head.turnsRemaining = 1;
             }
           } else {
-            stillRecruiting.push({ ...order, turnsRemaining: remaining });
+            head.turnsRemaining = remaining;
           }
         }
-        settlement.recruitQueue = stillRecruiting;
       }
 
       for (const settlement of state.settlements) {
@@ -203,6 +205,12 @@ const gameSlice = createSlice({
             state.resources.food += FARM_FOOD_PER_TURN;
           }
         }
+      }
+
+      for (const general of state.generals) {
+        if (general.faction !== 'player') continue;
+        const armySize = 1 + general.subUnits.length;
+        state.resources.food -= armySize;
       }
 
       for (const general of state.generals) {

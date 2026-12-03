@@ -85,33 +85,55 @@ function HexTile({
 
 interface SettlementTokenProps {
   coord: HexCoord;
-  faction: 'player' | 'outlaw';
+  faction: 'player' | 'outlaw' | 'neutral';
   selected: boolean;
+  interactive: boolean;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
 }
 
-function SettlementToken({ coord, faction, selected, onPick }: SettlementTokenProps) {
+const SETTLEMENT_ROOF_COLORS: Record<SettlementTokenProps['faction'], string> = {
+  player: '#2f6a9a',
+  outlaw: '#7a3a1f',
+  neutral: '#6b6b6b',
+};
+
+const SETTLEMENT_BODY_COLORS: Record<SettlementTokenProps['faction'], string> = {
+  player: '#d8bd82',
+  outlaw: '#b89a6a',
+  neutral: '#b4b0a4',
+};
+
+function SettlementToken({
+  coord,
+  faction,
+  selected,
+  interactive,
+  onPick,
+}: SettlementTokenProps) {
   const [x, , z] = coordToWorld(coord);
-  const roofColor = faction === 'player' ? '#2f6a9a' : '#7a3a1f';
   return (
     <group
       position={[x, HEX_PRISM_HEIGHT, z]}
-      onClick={(e) => {
-        e.stopPropagation();
-        onPick(coord, e);
-      }}
+      onClick={
+        interactive
+          ? (e) => {
+              e.stopPropagation();
+              onPick(coord, e);
+            }
+          : undefined
+      }
     >
       <mesh position={[0, 0.25, 0]} castShadow>
         <boxGeometry args={[0.55, 0.5, 0.55]} />
         <meshStandardMaterial
-          color="#d8bd82"
+          color={SETTLEMENT_BODY_COLORS[faction]}
           emissive={selected ? SELECTED_EMISSIVE : '#000'}
           emissiveIntensity={selected ? 0.45 : 0}
         />
       </mesh>
       <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
         <coneGeometry args={[0.45, 0.4, 4]} />
-        <meshStandardMaterial color={roofColor} />
+        <meshStandardMaterial color={SETTLEMENT_ROOF_COLORS[faction]} />
       </mesh>
     </group>
   );
@@ -119,7 +141,7 @@ function SettlementToken({ coord, faction, selected, onPick }: SettlementTokenPr
 
 interface GeneralTokenProps {
   coord: HexCoord;
-  faction: 'player' | 'outlaw';
+  faction: 'player' | 'outlaw' | 'neutral';
   selected: boolean;
   spent: boolean;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
@@ -260,13 +282,15 @@ function Scene() {
 
       {game.settlements.map((settlement) => {
         const vis = visibilityFor(settlement.coord);
-        if (vis === 'unseen') return null;
+        const alwaysVisible = settlement.faction === 'neutral';
+        if (!alwaysVisible && vis === 'unseen') return null;
         return (
           <SettlementToken
             key={settlement.id}
             coord={settlement.coord}
             faction={settlement.faction}
             selected={game.selectedSettlementId === settlement.id}
+            interactive={settlement.faction === 'player'}
             onPick={handlePick}
           />
         );

@@ -1,4 +1,4 @@
-export type Faction = 'player' | 'outlaw';
+export type Faction = 'player' | 'outlaw' | 'neutral';
 
 export type BuildingKind = 'farm' | 'barracks';
 
