@@ -1,22 +1,176 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { MapControls } from '@react-three/drei';
+import * as THREE from 'three';
 import { useAppDispatch, useAppSelector } from '../store';
 import { hexClicked } from '../store/gameSlice';
 import type { HexCoord, HexKey } from '../types';
-import {
-  HEX_HEIGHT,
-  HEX_SIZE,
-  HEX_WIDTH,
-  hexCorners,
-  hexKey,
-  hexToPixel,
-  neighborsInBounds,
-  sameHex,
-} from './hex-utils';
+import { hexKey, neighborsInBounds, sameHex } from './hex-utils';
 import './campaign-map.css';
+
+const HEX_RADIUS = 1;
+const HEX_PRISM_HEIGHT = 0.18;
+const HEX_H_SPACING = Math.sqrt(3) * HEX_RADIUS;
+const HEX_V_SPACING = 1.5 * HEX_RADIUS;
 
 type HexVisibility = 'visible' | 'explored' | 'unseen';
 
-export function CampaignMap() {
+function coordToWorld(coord: HexCoord): [number, number, number] {
+  const x = HEX_H_SPACING * (coord.col + 0.5 * (coord.row & 1));
+  const z = HEX_V_SPACING * coord.row;
+  return [x, 0, z];
+}
+
+const VISIBLE_COLOR = '#3a7a46';
+const EXPLORED_COLOR = '#223a2b';
+const UNSEEN_COLOR = '#06090b';
+const SELECTED_EMISSIVE = '#f2c94c';
+const MOVE_TARGET_EMISSIVE = '#2f88ff';
+const ATTACK_TARGET_EMISSIVE = '#d14a4a';
+
+interface HexTileProps {
+  coord: HexCoord;
+  visibility: HexVisibility;
+  selected: boolean;
+  moveTarget: boolean;
+  attackTarget: boolean;
+  onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
+}
+
+function HexTile({
+  coord,
+  visibility,
+  selected,
+  moveTarget,
+  attackTarget,
+  onPick,
+}: HexTileProps) {
+  const [x, , z] = coordToWorld(coord);
+  const color =
+    visibility === 'visible'
+      ? VISIBLE_COLOR
+      : visibility === 'explored'
+        ? EXPLORED_COLOR
+        : UNSEEN_COLOR;
+  const emissive = selected
+    ? SELECTED_EMISSIVE
+    : attackTarget
+      ? ATTACK_TARGET_EMISSIVE
+      : moveTarget
+        ? MOVE_TARGET_EMISSIVE
+        : '#000000';
+  const emissiveIntensity = selected || attackTarget || moveTarget ? 0.55 : 0;
+  return (
+    <mesh
+      position={[x, HEX_PRISM_HEIGHT / 2, z]}
+      rotation={[0, Math.PI / 6, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onPick(coord, e);
+      }}
+      receiveShadow
+    >
+      <cylinderGeometry
+        args={[HEX_RADIUS * 0.98, HEX_RADIUS * 0.98, HEX_PRISM_HEIGHT, 6]}
+      />
+      <meshStandardMaterial
+        color={color}
+        emissive={emissive}
+        emissiveIntensity={emissiveIntensity}
+        roughness={0.9}
+      />
+    </mesh>
+  );
+}
+
+interface SettlementTokenProps {
+  coord: HexCoord;
+  faction: 'player' | 'outlaw';
+  selected: boolean;
+  onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
+}
+
+function SettlementToken({ coord, faction, selected, onPick }: SettlementTokenProps) {
+  const [x, , z] = coordToWorld(coord);
+  const roofColor = faction === 'player' ? '#2f6a9a' : '#7a3a1f';
+  return (
+    <group
+      position={[x, HEX_PRISM_HEIGHT, z]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onPick(coord, e);
+      }}
+    >
+      <mesh position={[0, 0.25, 0]} castShadow>
+        <boxGeometry args={[0.55, 0.5, 0.55]} />
+        <meshStandardMaterial
+          color="#d8bd82"
+          emissive={selected ? SELECTED_EMISSIVE : '#000'}
+          emissiveIntensity={selected ? 0.45 : 0}
+        />
+      </mesh>
+      <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+        <coneGeometry args={[0.45, 0.4, 4]} />
+        <meshStandardMaterial color={roofColor} />
+      </mesh>
+    </group>
+  );
+}
+
+interface GeneralTokenProps {
+  coord: HexCoord;
+  faction: 'player' | 'outlaw';
+  selected: boolean;
+  spent: boolean;
+  onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
+}
+
+function GeneralToken({
+  coord,
+  faction,
+  selected,
+  spent,
+  onPick,
+}: GeneralTokenProps) {
+  const [x, , z] = coordToWorld(coord);
+  const baseColor = faction === 'player' ? '#4aa3df' : '#c84a4a';
+  return (
+    <group
+      position={[x, HEX_PRISM_HEIGHT, z]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onPick(coord, e);
+      }}
+    >
+      <mesh position={[0, 0.08, 0]} castShadow>
+        <cylinderGeometry args={[0.38, 0.4, 0.15, 24]} />
+        <meshStandardMaterial
+          color={baseColor}
+          emissive={selected ? SELECTED_EMISSIVE : '#000'}
+          emissiveIntensity={selected ? 0.4 : 0}
+          opacity={spent ? 0.75 : 1}
+          transparent={spent}
+        />
+      </mesh>
+      <mesh position={[0, 0.55, 0]} castShadow>
+        <coneGeometry args={[0.32, 0.7, 20]} />
+        <meshStandardMaterial
+          color={baseColor}
+          emissive={selected ? SELECTED_EMISSIVE : '#000'}
+          emissiveIntensity={selected ? 0.4 : 0}
+          opacity={spent ? 0.75 : 1}
+          transparent={spent}
+        />
+      </mesh>
+      <mesh position={[0, 1.15, 0]}>
+        <sphereGeometry args={[0.14, 12, 12]} />
+        <meshStandardMaterial color="#f0e8d0" emissive="#f0e8d0" emissiveIntensity={0.6} />
+      </mesh>
+    </group>
+  );
+}
+
+function Scene() {
   const dispatch = useAppDispatch();
   const game = useAppSelector((s) => s.game);
 
@@ -71,117 +225,106 @@ export function CampaignMap() {
     }
   }
 
-  const totalWidth = HEX_WIDTH * (game.mapWidth + 0.5) + HEX_WIDTH;
-  const totalHeight = HEX_HEIGHT + (game.mapHeight - 1) * (HEX_SIZE * 1.5) + HEX_SIZE;
-  const xOffset = HEX_WIDTH / 2;
-  const yOffset = HEX_SIZE + 2;
+  const handlePick = (coord: HexCoord) => {
+    dispatch(hexClicked(coord));
+  };
+
+  return (
+    <>
+      <ambientLight intensity={0.6} />
+      <hemisphereLight args={['#a7c8e8', '#1a2a25', 0.5]} />
+      <directionalLight position={[18, 28, 10]} intensity={1.0} />
+
+      {hexes.map((coord) => {
+        const vis = visibilityFor(coord);
+        const key = hexKey(coord);
+        const isSelectedGeneralHex =
+          !!selectedGeneral && sameHex(selectedGeneral.coord, coord);
+        const isMoveTarget = moveTargets.has(key);
+        const enemyHere = game.generals.find(
+          (g) => g.faction !== 'player' && sameHex(g.coord, coord),
+        );
+        const isAttackTarget = isMoveTarget && !!enemyHere && vis === 'visible';
+        return (
+          <HexTile
+            key={key}
+            coord={coord}
+            visibility={vis}
+            selected={isSelectedGeneralHex}
+            moveTarget={isMoveTarget && !isAttackTarget}
+            attackTarget={isAttackTarget}
+            onPick={handlePick}
+          />
+        );
+      })}
+
+      {game.settlements.map((settlement) => {
+        const vis = visibilityFor(settlement.coord);
+        if (vis === 'unseen') return null;
+        return (
+          <SettlementToken
+            key={settlement.id}
+            coord={settlement.coord}
+            faction={settlement.faction}
+            selected={game.selectedSettlementId === settlement.id}
+            onPick={handlePick}
+          />
+        );
+      })}
+
+      {game.generals.map((general) => {
+        const vis = visibilityFor(general.coord);
+        const isPlayer = general.faction === 'player';
+        if (!isPlayer && vis !== 'visible') return null;
+        return (
+          <GeneralToken
+            key={general.id}
+            coord={general.coord}
+            faction={general.faction}
+            selected={game.selectedGeneralId === general.id}
+            spent={general.hasMovedThisTurn}
+            onPick={handlePick}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+export function CampaignMap() {
+  const game = useAppSelector((s) => s.game);
+  const controlsRef = useRef(null);
+
+  const mapWorldWidth = HEX_H_SPACING * (game.mapWidth + 0.5);
+  const mapWorldDepth = HEX_V_SPACING * (game.mapHeight - 1) + HEX_RADIUS * 2;
+  const centerX = mapWorldWidth / 2;
+  const centerZ = mapWorldDepth / 2;
 
   return (
     <div className="campaign-map">
-      <svg
-        className="campaign-map__svg"
-        viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-        preserveAspectRatio="xMidYMid meet"
+      <Canvas
+        camera={{
+          position: [centerX, 14, centerZ + 16],
+          fov: 45,
+          near: 0.1,
+          far: 500,
+        }}
       >
-        <g transform={`translate(${xOffset}, ${yOffset})`}>
-          {hexes.map((coord) => {
-            const { x, y } = hexToPixel(coord);
-            const vis = visibilityFor(coord);
-            const key = hexKey(coord);
-            const isSelectedGeneralHex =
-              selectedGeneral && sameHex(selectedGeneral.coord, coord);
-            const isMoveTarget = moveTargets.has(key);
-            const enemyHere = game.generals.find(
-              (g) => g.faction !== 'player' && sameHex(g.coord, coord),
-            );
-            const isAttackTarget =
-              isMoveTarget && enemyHere && vis === 'visible';
-            const classNames = [
-              'hex',
-              `hex--${vis}`,
-              isSelectedGeneralHex ? 'hex--selected' : '',
-              isMoveTarget && !isAttackTarget ? 'hex--move-target' : '',
-              isAttackTarget ? 'hex--attack-target' : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-            return (
-              <polygon
-                key={key}
-                className={classNames}
-                points={hexCorners(x, y)}
-                onClick={() => dispatch(hexClicked(coord))}
-              />
-            );
-          })}
-
-          {game.settlements.map((settlement) => {
-            const vis = visibilityFor(settlement.coord);
-            if (vis === 'unseen') return null;
-            const { x, y } = hexToPixel(settlement.coord);
-            const isSelected = game.selectedSettlementId === settlement.id;
-            return (
-              <g
-                key={settlement.id}
-                className={`settlement settlement--${settlement.faction} settlement--${vis}${
-                  isSelected ? ' settlement--selected' : ''
-                }`}
-                transform={`translate(${x}, ${y})`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  dispatch(hexClicked(settlement.coord));
-                }}
-              >
-                <rect
-                  x={-HEX_SIZE * 0.5}
-                  y={-HEX_SIZE * 0.35}
-                  width={HEX_SIZE}
-                  height={HEX_SIZE * 0.7}
-                  rx={3}
-                  className="settlement__body"
-                />
-                <polygon
-                  className="settlement__roof"
-                  points={`${-HEX_SIZE * 0.55},${-HEX_SIZE * 0.35} 0,${-HEX_SIZE * 0.75} ${HEX_SIZE * 0.55},${-HEX_SIZE * 0.35}`}
-                />
-                <text className="settlement__label" x={0} y={HEX_SIZE * 0.9} textAnchor="middle">
-                  {settlement.name}
-                </text>
-              </g>
-            );
-          })}
-
-          {game.generals.map((general) => {
-            const vis = visibilityFor(general.coord);
-            const isPlayer = general.faction === 'player';
-            if (!isPlayer && vis !== 'visible') return null;
-            const { x, y } = hexToPixel(general.coord);
-            const isSelected = game.selectedGeneralId === general.id;
-            return (
-              <g
-                key={general.id}
-                className={`general general--${general.faction}${
-                  isSelected ? ' general--selected' : ''
-                }${general.hasMovedThisTurn ? ' general--spent' : ''}`}
-                transform={`translate(${x}, ${y})`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  dispatch(hexClicked(general.coord));
-                }}
-              >
-                <circle r={HEX_SIZE * 0.4} className="general__body" />
-                <text
-                  className="general__count"
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                >
-                  {1 + general.subUnits.length}
-                </text>
-              </g>
-            );
-          })}
-        </g>
-      </svg>
+        <color attach="background" args={['#0b1a1f']} />
+        <Scene />
+        <MapControls
+          ref={controlsRef}
+          target={[centerX, 0, centerZ]}
+          enablePan
+          enableRotate
+          enableZoom
+          minPolarAngle={THREE.MathUtils.degToRad(50)}
+          maxPolarAngle={THREE.MathUtils.degToRad(50)}
+          minDistance={5}
+          maxDistance={60}
+          screenSpacePanning={false}
+        />
+      </Canvas>
     </div>
   );
 }
