@@ -1,0 +1,65 @@
+import type { GameState } from '../types';
+import { hexKey, neighborsInBounds } from '../map/hex-utils';
+
+const MAP_WIDTH = 15;
+const MAP_HEIGHT = 12;
+
+const playerSettlement = {
+  id: 'settlement-player-1',
+  name: 'Home',
+  coord: { col: 7, row: 6 },
+  faction: 'player' as const,
+  buildings: [],
+  buildQueue: [],
+  recruitQueue: [],
+};
+
+const playerGeneral = {
+  id: 'general-player-1',
+  name: 'Your General',
+  faction: 'player' as const,
+  coord: { col: 7, row: 6 },
+  subUnits: [],
+  hasMovedThisTurn: false,
+};
+
+const outlawGeneral = {
+  id: 'general-outlaw-1',
+  name: 'Outlaw Chief',
+  faction: 'outlaw' as const,
+  coord: { col: 10, row: 6 },
+  subUnits: [
+    { id: 'outlaw-spearman-1', kind: 'spearman' as const },
+  ],
+  hasMovedThisTurn: false,
+};
+
+function computeInitialExplored(): Record<string, true> {
+  const explored: Record<string, true> = {};
+  const seeds = [
+    playerSettlement.coord,
+    playerGeneral.coord,
+  ];
+  for (const seed of seeds) {
+    explored[hexKey(seed)] = true;
+    for (const n of neighborsInBounds(seed, MAP_WIDTH, MAP_HEIGHT)) {
+      explored[hexKey(n)] = true;
+    }
+  }
+  return explored;
+}
+
+export function createInitialState(): GameState {
+  return {
+    mapWidth: MAP_WIDTH,
+    mapHeight: MAP_HEIGHT,
+    turn: 1,
+    resources: { food: 0, materials: 0, gold: 0 },
+    settlements: [playerSettlement],
+    generals: [playerGeneral, outlawGeneral],
+    selectedGeneralId: null,
+    selectedSettlementId: null,
+    exploredHexes: computeInitialExplored(),
+    lastBattle: null,
+  };
+}

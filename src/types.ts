@@ -1,0 +1,81 @@
+export type Faction = 'player' | 'outlaw';
+
+export type BuildingKind = 'farm' | 'barracks';
+
+export type SubUnitKind = 'spearman';
+
+export interface HexCoord {
+  col: number;
+  row: number;
+}
+
+export type HexKey = string;
+
+export interface Building {
+  kind: BuildingKind;
+}
+
+export interface BuildOrder {
+  kind: BuildingKind;
+  turnsRemaining: number;
+}
+
+export interface RecruitOrder {
+  id: string;
+  kind: SubUnitKind;
+  turnsRemaining: number;
+}
+
+export interface SubUnit {
+  id: string;
+  kind: SubUnitKind;
+}
+
+export interface Settlement {
+  id: string;
+  name: string;
+  coord: HexCoord;
+  faction: Faction;
+  buildings: Building[];
+  buildQueue: BuildOrder[];
+  recruitQueue: RecruitOrder[];
+}
+
+export interface General {
+  id: string;
+  name: string;
+  faction: Faction;
+  coord: HexCoord;
+  subUnits: SubUnit[];
+  hasMovedThisTurn: boolean;
+}
+
+export interface BattleResult {
+  attackerName: string;
+  defenderName: string;
+  attackerFaction: Faction;
+  defenderFaction: Faction;
+  attackerSize: number;
+  defenderSize: number;
+  winnerFaction: Faction;
+  wasTie: boolean;
+}
+
+export interface Resources {
+  food: number;
+  materials: number;
+  gold: number;
+}
+
+export interface GameState {
+  mapWidth: number;
+  mapHeight: number;
+  turn: number;
+  resources: Resources;
+  settlements: Settlement[];
+  generals: General[];
+  selectedGeneralId: string | null;
+  selectedSettlementId: string | null;
+  exploredHexes: Record<HexKey, true>;
+  lastBattle: BattleResult | null;
+}

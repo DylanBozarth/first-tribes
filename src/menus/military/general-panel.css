@@ -1,0 +1,134 @@
+.general-panel {
+  position: absolute;
+  top: 70px;
+  right: 16px;
+  width: 320px;
+  max-height: calc(100% - 100px);
+  overflow-y: auto;
+  background: rgba(14, 24, 30, 0.96);
+  border: 1px solid #2f4454;
+  border-radius: 8px;
+  color: #e8edf0;
+  padding: 12px 14px 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  z-index: 10;
+}
+
+.general-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #2f4454;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.general-panel__header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.general-panel__close {
+  background: transparent;
+  border: none;
+  color: #e8edf0;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.general-panel__close:hover {
+  background: #2f4454;
+}
+
+.general-panel__meta {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.general-panel__meta > div {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #253542;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.general-panel__meta-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #a7b5c0;
+  letter-spacing: 0.05em;
+}
+
+.general-panel__meta-value {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.general-panel__section h3 {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #b8c7d1;
+}
+
+.general-panel__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.general-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #253542;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.general-panel__row--general {
+  background: rgba(74, 163, 223, 0.12);
+  border-color: #3a85c2;
+  font-weight: 600;
+}
+
+.general-panel__row--empty {
+  background: transparent;
+  border-style: dashed;
+  color: #a7b5c0;
+  font-size: 12px;
+}
+
+.general-panel__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4aa3df;
+  flex-shrink: 0;
+}
+
+.general-panel__dot--unit {
+  background: #8bb7d8;
+}
+
+.general-panel__hint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #a7b5c0;
+  line-height: 1.4;
+}

@@ -1,0 +1,85 @@
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(180deg, rgba(14, 24, 30, 0.96), rgba(14, 24, 30, 0.82));
+  border-bottom: 1px solid #2f4454;
+  color: #e8edf0;
+  z-index: 20;
+}
+
+.hud__title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f2c94c;
+}
+
+.hud__resources {
+  display: flex;
+  gap: 8px;
+}
+
+.resource-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid #2f4454;
+  font-size: 13px;
+}
+
+.resource-chip__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #a7b5c0;
+}
+
+.resource-chip__value {
+  font-weight: 700;
+}
+
+.resource-chip--food .resource-chip__value {
+  color: #8bd38b;
+}
+
+.resource-chip--materials .resource-chip__value {
+  color: #d9a86c;
+}
+
+.resource-chip--gold .resource-chip__value {
+  color: #f2c94c;
+}
+
+.hud__turn {
+  margin-left: auto;
+  font-size: 13px;
+  color: #a7b5c0;
+}
+
+.hud__end-turn {
+  background: #2f6a3b;
+  color: #ffffff;
+  border: none;
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.hud__end-turn:hover {
+  background: #3a8a4c;
+}

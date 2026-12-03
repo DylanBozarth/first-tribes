@@ -1,0 +1,105 @@
+.battle-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+
+.battle-modal {
+  background: #142028;
+  border: 1px solid #2f4454;
+  border-radius: 8px;
+  padding: 24px 28px;
+  color: #e8edf0;
+  min-width: 360px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.battle-modal--victory {
+  border-color: #3a8a4c;
+  box-shadow: 0 0 40px rgba(58, 138, 76, 0.3), 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.battle-modal--defeat {
+  border-color: #c84a4a;
+  box-shadow: 0 0 40px rgba(200, 74, 74, 0.3), 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.battle-modal__title {
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.battle-modal--victory .battle-modal__title {
+  color: #8bd38b;
+}
+
+.battle-modal--defeat .battle-modal__title {
+  color: #e78080;
+}
+
+.battle-modal__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.battle-modal__side {
+  flex: 1;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 12px 10px;
+  border-radius: 6px;
+  border: 1px solid #253542;
+}
+
+.battle-modal__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #a7b5c0;
+  letter-spacing: 0.05em;
+}
+
+.battle-modal__name {
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.battle-modal__size {
+  margin-top: 4px;
+  color: #b8c7d1;
+  font-size: 13px;
+}
+
+.battle-modal__versus {
+  font-weight: 700;
+  font-size: 14px;
+  color: #a7b5c0;
+}
+
+.battle-modal__close {
+  display: block;
+  margin: 0 auto;
+  background: #2f6a9a;
+  color: #fff;
+  border: none;
+  padding: 8px 20px;
+  font-weight: 700;
+  font-size: 13px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.battle-modal__close:hover {
+  background: #3a85c2;
+}

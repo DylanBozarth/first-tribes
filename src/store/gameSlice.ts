@@ -1,0 +1,230 @@
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type {
+  BuildingKind,
+  HexCoord,
+  SubUnitKind,
+} from '../types';
+import { createInitialState } from './initial-state';
+import { hexKey, isAdjacent, neighborsInBounds, sameHex } from '../map/hex-utils';
+import { resolveBattle } from '../units/combat';
+import type { GameState } from '../types';
+
+let idCounter = 1;
+function nextId(prefix: string): string {
+  idCounter += 1;
+  return `${prefix}-${idCounter}`;
+}
+
+const FARM_FOOD_PER_TURN = 1;
+
+function markPlayerVisibilityExplored(state: GameState): void {
+  const addHexAndNeighbors = (coord: { col: number; row: number }) => {
+    state.exploredHexes[hexKey(coord)] = true;
+    for (const n of neighborsInBounds(coord, state.mapWidth, state.mapHeight)) {
+      state.exploredHexes[hexKey(n)] = true;
+    }
+  };
+  for (const settlement of state.settlements) {
+    if (settlement.faction !== 'player') continue;
+    addHexAndNeighbors(settlement.coord);
+  }
+  for (const general of state.generals) {
+    if (general.faction !== 'player') continue;
+    addHexAndNeighbors(general.coord);
+  }
+}
+
+const gameSlice = createSlice({
+  name: 'game',
+  initialState: createInitialState(),
+  reducers: {
+    selectGeneral(state, action: PayloadAction<string>) {
+      state.selectedGeneralId = action.payload;
+      state.selectedSettlementId = null;
+    },
+    selectSettlement(state, action: PayloadAction<string>) {
+      state.selectedSettlementId = action.payload;
+      state.selectedGeneralId = null;
+    },
+    clearSelection(state) {
+      state.selectedGeneralId = null;
+      state.selectedSettlementId = null;
+    },
+    closeBattleModal(state) {
+      state.lastBattle = null;
+    },
+    hexClicked(state, action: PayloadAction<HexCoord>) {
+      const target = action.payload;
+
+      const selectedGeneral = state.selectedGeneralId
+        ? state.generals.find((g) => g.id === state.selectedGeneralId)
+        : null;
+
+      if (
+        selectedGeneral &&
+        selectedGeneral.faction === 'player' &&
+        !selectedGeneral.hasMovedThisTurn &&
+        isAdjacent(selectedGeneral.coord, target)
+      ) {
+        const enemyOnTarget = state.generals.find(
+          (g) => g.faction !== selectedGeneral.faction && sameHex(g.coord, target),
+        );
+
+        if (enemyOnTarget) {
+          const result = resolveBattle(selectedGeneral, enemyOnTarget);
+          state.lastBattle = result;
+          if (result.winnerFaction === selectedGeneral.faction) {
+            state.generals = state.generals.filter((g) => g.id !== enemyOnTarget.id);
+            selectedGeneral.coord = target;
+            selectedGeneral.hasMovedThisTurn = true;
+          } else {
+            state.generals = state.generals.filter((g) => g.id !== selectedGeneral.id);
+            state.selectedGeneralId = null;
+          }
+          markPlayerVisibilityExplored(state);
+          return;
+        }
+
+        selectedGeneral.coord = target;
+        selectedGeneral.hasMovedThisTurn = true;
+        markPlayerVisibilityExplored(state);
+        return;
+      }
+
+      const generalOnTarget = state.generals.find(
+        (g) => g.faction === 'player' && sameHex(g.coord, target),
+      );
+      const settlementOnTarget = state.settlements.find((s) => sameHex(s.coord, target));
+
+      if (
+        generalOnTarget &&
+        settlementOnTarget &&
+        state.selectedGeneralId === generalOnTarget.id
+      ) {
+        state.selectedSettlementId = settlementOnTarget.id;
+        state.selectedGeneralId = null;
+        return;
+      }
+
+      if (
+        generalOnTarget &&
+        settlementOnTarget &&
+        state.selectedSettlementId === settlementOnTarget.id
+      ) {
+        state.selectedGeneralId = generalOnTarget.id;
+        state.selectedSettlementId = null;
+        return;
+      }
+
+      if (generalOnTarget) {
+        state.selectedGeneralId = generalOnTarget.id;
+        state.selectedSettlementId = null;
+        return;
+      }
+
+      if (settlementOnTarget) {
+        state.selectedSettlementId = settlementOnTarget.id;
+        state.selectedGeneralId = null;
+        return;
+      }
+
+      state.selectedGeneralId = null;
+      state.selectedSettlementId = null;
+    },
+    queueBuilding(
+      state,
+      action: PayloadAction<{ settlementId: string; kind: BuildingKind }>,
+    ) {
+      const { settlementId, kind } = action.payload;
+      const settlement = state.settlements.find((s) => s.id === settlementId);
+      if (!settlement) return;
+      const alreadyBuilt = settlement.buildings.some((b) => b.kind === kind);
+      const alreadyQueued = settlement.buildQueue.some((b) => b.kind === kind);
+      if (alreadyBuilt || alreadyQueued) return;
+      settlement.buildQueue.push({ kind, turnsRemaining: 1 });
+    },
+    queueRecruit(
+      state,
+      action: PayloadAction<{ settlementId: string; kind: SubUnitKind }>,
+    ) {
+      const { settlementId, kind } = action.payload;
+      const settlement = state.settlements.find((s) => s.id === settlementId);
+      if (!settlement) return;
+      if (kind === 'spearman') {
+        const hasBarracks = settlement.buildings.some((b) => b.kind === 'barracks');
+        if (!hasBarracks) return;
+      }
+      const generalOnHex = state.generals.find(
+        (g) => g.faction === 'player' && sameHex(g.coord, settlement.coord),
+      );
+      if (!generalOnHex) return;
+      settlement.recruitQueue.push({
+        id: nextId('recruit'),
+        kind,
+        turnsRemaining: 1,
+      });
+    },
+    endTurn(state) {
+      for (const settlement of state.settlements) {
+        const stillBuilding: typeof settlement.buildQueue = [];
+        for (const order of settlement.buildQueue) {
+          const remaining = order.turnsRemaining - 1;
+          if (remaining <= 0) {
+            settlement.buildings.push({ kind: order.kind });
+          } else {
+            stillBuilding.push({ ...order, turnsRemaining: remaining });
+          }
+        }
+        settlement.buildQueue = stillBuilding;
+
+        const stillRecruiting: typeof settlement.recruitQueue = [];
+        for (const order of settlement.recruitQueue) {
+          const remaining = order.turnsRemaining - 1;
+          if (remaining <= 0) {
+            const general = state.generals.find(
+              (g) => g.faction === 'player' && sameHex(g.coord, settlement.coord),
+            );
+            if (general) {
+              general.subUnits.push({ id: nextId('unit'), kind: order.kind });
+            } else {
+              stillRecruiting.push({ ...order, turnsRemaining: 1 });
+            }
+          } else {
+            stillRecruiting.push({ ...order, turnsRemaining: remaining });
+          }
+        }
+        settlement.recruitQueue = stillRecruiting;
+      }
+
+      for (const settlement of state.settlements) {
+        if (settlement.faction !== 'player') continue;
+        for (const building of settlement.buildings) {
+          if (building.kind === 'farm') {
+            state.resources.food += FARM_FOOD_PER_TURN;
+          }
+        }
+      }
+
+      for (const general of state.generals) {
+        general.hasMovedThisTurn = false;
+      }
+
+      markPlayerVisibilityExplored(state);
+
+      state.turn += 1;
+    },
+  },
+});
+
+export const {
+  selectGeneral,
+  selectSettlement,
+  clearSelection,
+  closeBattleModal,
+  hexClicked,
+  queueBuilding,
+  queueRecruit,
+  endTurn,
+} = gameSlice.actions;
+
+export default gameSlice.reducer;

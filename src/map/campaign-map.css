@@ -1,0 +1,127 @@
+.campaign-map {
+  width: 100%;
+  height: 100%;
+  background: #0b1a1f;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.campaign-map__svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hex {
+  stroke: #0b1a1f;
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition: fill 120ms ease;
+}
+
+.hex--visible {
+  fill: #2f6a3b;
+}
+
+.hex--explored {
+  fill: #294a37;
+  opacity: 0.55;
+}
+
+.hex--unseen {
+  fill: #050b0e;
+  cursor: default;
+}
+
+.hex--selected {
+  stroke: #f2c94c;
+  stroke-width: 3;
+}
+
+.hex--move-target {
+  stroke: #80e0ff;
+  stroke-width: 2.5;
+  stroke-dasharray: 4 3;
+}
+
+.hex--attack-target {
+  stroke: #ff6a6a;
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+
+.settlement {
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.settlement--explored {
+  opacity: 0.6;
+}
+
+.settlement__body {
+  fill: #cfb27a;
+  stroke: #3a2a10;
+  stroke-width: 1.2;
+}
+
+.settlement__roof {
+  fill: #7a3a1f;
+  stroke: #3a2a10;
+  stroke-width: 1.2;
+}
+
+.settlement__label {
+  fill: #f0e8d0;
+  font-size: 11px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: #0b1a1f;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.settlement--selected .settlement__body {
+  stroke: #f2c94c;
+  stroke-width: 2.5;
+}
+
+.settlement--player .settlement__roof {
+  fill: #2f6a9a;
+}
+
+.general {
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.general__body {
+  stroke: #0b1a1f;
+  stroke-width: 1.5;
+}
+
+.general--player .general__body {
+  fill: #4aa3df;
+}
+
+.general--outlaw .general__body {
+  fill: #c84a4a;
+}
+
+.general__count {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #ffffff;
+  pointer-events: none;
+}
+
+.general--selected .general__body {
+  stroke: #f2c94c;
+  stroke-width: 3;
+}
+
+.general--spent .general__body {
+  opacity: 0.5;
+}
