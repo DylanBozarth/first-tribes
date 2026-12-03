@@ -1,11 +1,19 @@
-
+Current game, basic settlement, cheiftan, basic buildings, animal enemies. 
 
 Big features:
 
 Settlement capture
-Starvation mechanics
-more buildings 
 diplomacy
 enemy minor settlements
 Enemy AI
 enemy major factions
+combat that uses more than bigger number
+
+
+little features:
+
+Starvation mechanics
+more buildings 
+creeps
+experience mechanic
+more resources and resource generation

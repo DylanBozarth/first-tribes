@@ -16,7 +16,7 @@ export function ArmyBar() {
         <div className="army-bar__icon">
           <CrownIcon />
         </div>
-        <div className="army-bar__label">General</div>
+        <div className="army-bar__label">Chieftain</div>
       </div>
       {general.subUnits.map((u) => (
         <div key={u.id} className="army-bar__card">

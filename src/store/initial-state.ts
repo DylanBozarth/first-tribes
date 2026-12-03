@@ -1,4 +1,4 @@
-import type { GameState } from '../types';
+import type { AnimalKind, GameState } from '../types';
 import { hexKey, neighborsInBounds } from '../map/hex-utils';
 
 const MAP_WIDTH = 15;
@@ -13,6 +13,14 @@ const playerSettlement = {
   buildQueue: [],
   recruitQueue: [],
 };
+
+const initialAnimals: Array<{ id: string; kind: AnimalKind; coord: { col: number; row: number } }> = [
+  { id: 'animal-wolf-1', kind: 'wolf', coord: { col: 4, row: 3 } },
+  { id: 'animal-wolf-2', kind: 'wolf', coord: { col: 11, row: 4 } },
+  { id: 'animal-wolf-3', kind: 'wolf', coord: { col: 6, row: 10 } },
+  { id: 'animal-bear-1', kind: 'bear', coord: { col: 3, row: 8 } },
+  { id: 'animal-bear-2', kind: 'bear', coord: { col: 13, row: 7 } },
+];
 
 const neutralSettlements = [
   { id: 'settlement-neutral-nw', name: 'Stonebrook', coord: { col: 2, row: 2 } },
@@ -29,7 +37,7 @@ const neutralSettlements = [
 
 const playerGeneral = {
   id: 'general-player-1',
-  name: 'Your General',
+  name: 'Your Chieftain',
   faction: 'player' as const,
   coord: { col: 7, row: 6 },
   subUnits: [],
@@ -38,7 +46,7 @@ const playerGeneral = {
 
 const outlawGeneral = {
   id: 'general-outlaw-1',
-  name: 'Outlaw Chief',
+  name: 'Outlaw Chieftain',
   faction: 'outlaw' as const,
   coord: { col: 10, row: 6 },
   subUnits: [
@@ -70,6 +78,7 @@ export function createInitialState(): GameState {
     resources: { food: 0, materials: 0, gold: 0 },
     settlements: [playerSettlement, ...neutralSettlements],
     generals: [playerGeneral, outlawGeneral],
+    animals: initialAnimals,
     selectedGeneralId: null,
     selectedSettlementId: null,
     exploredHexes: computeInitialExplored(),

@@ -4,7 +4,7 @@ import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useAppDispatch, useAppSelector } from '../store';
 import { hexClicked } from '../store/gameSlice';
-import type { HexCoord, HexKey } from '../types';
+import type { AnimalKind, Faction, HexCoord, HexKey } from '../types';
 import { hexKey, neighborsInBounds, sameHex } from './hex-utils';
 import './campaign-map.css';
 
@@ -85,22 +85,24 @@ function HexTile({
 
 interface SettlementTokenProps {
   coord: HexCoord;
-  faction: 'player' | 'outlaw' | 'neutral';
+  faction: Faction;
   selected: boolean;
   interactive: boolean;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
 }
 
-const SETTLEMENT_ROOF_COLORS: Record<SettlementTokenProps['faction'], string> = {
+const SETTLEMENT_ROOF_COLORS: Record<Faction, string> = {
   player: '#2f6a9a',
   outlaw: '#7a3a1f',
   neutral: '#6b6b6b',
+  wild: '#3a3a3a',
 };
 
-const SETTLEMENT_BODY_COLORS: Record<SettlementTokenProps['faction'], string> = {
+const SETTLEMENT_BODY_COLORS: Record<Faction, string> = {
   player: '#d8bd82',
   outlaw: '#b89a6a',
   neutral: '#b4b0a4',
+  wild: '#8a8a8a',
 };
 
 function SettlementToken({
@@ -141,7 +143,7 @@ function SettlementToken({
 
 interface GeneralTokenProps {
   coord: HexCoord;
-  faction: 'player' | 'outlaw' | 'neutral';
+  faction: Faction;
   selected: boolean;
   spent: boolean;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
@@ -188,6 +190,52 @@ function GeneralToken({
         <sphereGeometry args={[0.14, 12, 12]} />
         <meshStandardMaterial color="#f0e8d0" emissive="#f0e8d0" emissiveIntensity={0.6} />
       </mesh>
+    </group>
+  );
+}
+
+interface AnimalTokenProps {
+  coord: HexCoord;
+  kind: AnimalKind;
+  onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
+}
+
+function AnimalToken({ coord, kind, onPick }: AnimalTokenProps) {
+  const [x, , z] = coordToWorld(coord);
+  const isBear = kind === 'bear';
+  const bodyColor = isBear ? '#5a3a20' : '#6a6a6a';
+  const headColor = isBear ? '#6b4628' : '#808080';
+  const bodyScale = isBear ? 0.45 : 0.3;
+  const headScale = isBear ? 0.25 : 0.18;
+  const bodyHeight = isBear ? 0.4 : 0.26;
+  return (
+    <group
+      position={[x, HEX_PRISM_HEIGHT, z]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onPick(coord, e);
+      }}
+    >
+      <mesh position={[0, bodyHeight / 2, 0]} castShadow>
+        <boxGeometry args={[bodyScale * 1.4, bodyHeight, bodyScale]} />
+        <meshStandardMaterial color={bodyColor} roughness={0.95} />
+      </mesh>
+      <mesh position={[bodyScale * 0.6, bodyHeight * 0.9, 0]} castShadow>
+        <sphereGeometry args={[headScale, 12, 12]} />
+        <meshStandardMaterial color={headColor} roughness={0.95} />
+      </mesh>
+      {isBear && (
+        <>
+          <mesh position={[bodyScale * 0.6, bodyHeight * 1.2, headScale * 0.6]}>
+            <sphereGeometry args={[headScale * 0.25, 8, 8]} />
+            <meshStandardMaterial color="#2a1a10" />
+          </mesh>
+          <mesh position={[bodyScale * 0.6, bodyHeight * 1.2, -headScale * 0.6]}>
+            <sphereGeometry args={[headScale * 0.25, 8, 8]} />
+            <meshStandardMaterial color="#2a1a10" />
+          </mesh>
+        </>
+      )}
     </group>
   );
 }
@@ -291,6 +339,19 @@ function Scene() {
             faction={settlement.faction}
             selected={game.selectedSettlementId === settlement.id}
             interactive={settlement.faction === 'player'}
+            onPick={handlePick}
+          />
+        );
+      })}
+
+      {game.animals.map((animal) => {
+        const vis = visibilityFor(animal.coord);
+        if (vis !== 'visible') return null;
+        return (
+          <AnimalToken
+            key={animal.id}
+            coord={animal.coord}
+            kind={animal.kind}
             onPick={handlePick}
           />
         );

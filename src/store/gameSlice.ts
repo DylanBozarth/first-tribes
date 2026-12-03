@@ -1,5 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type {
+  AnimalKind,
+  BattleResult,
   BuildingKind,
   HexCoord,
   SubUnitKind,
@@ -16,6 +18,18 @@ function nextId(prefix: string): string {
 }
 
 const FARM_FOOD_PER_TURN = 1;
+
+const ARMY_SUBUNIT_CAP = 20;
+
+const ANIMAL_KILL_THRESHOLDS: Record<AnimalKind, number> = {
+  wolf: 3,
+  bear: 6,
+};
+
+const ANIMAL_LABELS: Record<AnimalKind, string> = {
+  wolf: 'Wolves',
+  bear: 'Bear',
+};
 
 function markPlayerVisibilityExplored(state: GameState): void {
   const addHexAndNeighbors = (coord: { col: number; row: number }) => {
@@ -75,6 +89,34 @@ const gameSlice = createSlice({
           state.lastBattle = result;
           if (result.winnerFaction === selectedGeneral.faction) {
             state.generals = state.generals.filter((g) => g.id !== enemyOnTarget.id);
+            selectedGeneral.coord = target;
+            selectedGeneral.hasMovedThisTurn = true;
+          } else {
+            state.generals = state.generals.filter((g) => g.id !== selectedGeneral.id);
+            state.selectedGeneralId = null;
+          }
+          markPlayerVisibilityExplored(state);
+          return;
+        }
+
+        const animalOnTarget = state.animals.find((a) => sameHex(a.coord, target));
+        if (animalOnTarget) {
+          const threshold = ANIMAL_KILL_THRESHOLDS[animalOnTarget.kind];
+          const armySize = 1 + selectedGeneral.subUnits.length;
+          const playerWins = armySize >= threshold;
+          const result: BattleResult = {
+            attackerName: selectedGeneral.name,
+            defenderName: ANIMAL_LABELS[animalOnTarget.kind],
+            attackerFaction: 'player',
+            defenderFaction: 'wild',
+            attackerSize: armySize,
+            defenderSize: threshold,
+            winnerFaction: playerWins ? 'player' : 'wild',
+            wasTie: false,
+          };
+          state.lastBattle = result;
+          if (playerWins) {
+            state.animals = state.animals.filter((a) => a.id !== animalOnTarget.id);
             selectedGeneral.coord = target;
             selectedGeneral.hasMovedThisTurn = true;
           } else {
@@ -160,6 +202,9 @@ const gameSlice = createSlice({
         (g) => g.faction === 'player' && sameHex(g.coord, settlement.coord),
       );
       if (!generalOnHex) return;
+      const projectedSize =
+        generalOnHex.subUnits.length + settlement.recruitQueue.length;
+      if (projectedSize >= ARMY_SUBUNIT_CAP) return;
       settlement.recruitQueue.push({
         id: nextId('recruit'),
         kind,
@@ -215,6 +260,19 @@ const gameSlice = createSlice({
 
       for (const general of state.generals) {
         general.hasMovedThisTurn = false;
+      }
+
+      for (const animal of state.animals) {
+        const options = neighborsInBounds(animal.coord, state.mapWidth, state.mapHeight);
+        const valid = options.filter((h) => {
+          if (state.settlements.some((s) => sameHex(s.coord, h))) return false;
+          if (state.generals.some((g) => sameHex(g.coord, h))) return false;
+          if (state.animals.some((a) => a.id !== animal.id && sameHex(a.coord, h))) return false;
+          return true;
+        });
+        if (valid.length === 0) continue;
+        const next = valid[Math.floor(Math.random() * valid.length)];
+        animal.coord = next;
       }
 
       markPlayerVisibilityExplored(state);

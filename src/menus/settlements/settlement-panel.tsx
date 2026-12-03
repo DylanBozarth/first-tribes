@@ -91,7 +91,7 @@ export function SettlementPanel() {
             <div className="settlement-panel__row-main">
               <div className="settlement-panel__row-title">Spearman</div>
               <div className="settlement-panel__row-desc">
-                Requires Barracks and your general on the settlement hex.
+                Requires Barracks and your chieftain on the settlement hex.
               </div>
             </div>
             <div className="settlement-panel__row-action">

@@ -1,4 +1,12 @@
-export type Faction = 'player' | 'outlaw' | 'neutral';
+export type Faction = 'player' | 'outlaw' | 'neutral' | 'wild';
+
+export type AnimalKind = 'wolf' | 'bear';
+
+export interface Animal {
+  id: string;
+  kind: AnimalKind;
+  coord: HexCoord;
+}
 
 export type BuildingKind = 'farm' | 'barracks';
 
@@ -74,6 +82,7 @@ export interface GameState {
   resources: Resources;
   settlements: Settlement[];
   generals: General[];
+  animals: Animal[];
   selectedGeneralId: string | null;
   selectedSettlementId: string | null;
   exploredHexes: Record<HexKey, true>;

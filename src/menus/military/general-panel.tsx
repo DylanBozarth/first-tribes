@@ -46,7 +46,7 @@ export function GeneralPanel() {
         <ul className="general-panel__list">
           <li className="general-panel__row general-panel__row--general">
             <span className="general-panel__dot" />
-            General
+            Chieftain
           </li>
           {general.subUnits.map((u) => (
             <li key={u.id} className="general-panel__row">
@@ -56,7 +56,7 @@ export function GeneralPanel() {
           ))}
           {general.subUnits.length === 0 && (
             <li className="general-panel__row general-panel__row--empty">
-              No sub-units yet. Recruit from a settlement with a barracks while standing on its hex.
+              No sub-units yet. Recruit from a settlement with a barracks while your chieftain stands on its hex.
             </li>
           )}
         </ul>
