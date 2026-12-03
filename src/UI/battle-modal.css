@@ -85,6 +85,14 @@
   color: #a7b5c0;
 }
 
+.battle-modal__capture-note {
+  text-align: center;
+  font-size: 13px;
+  color: #a7b5c0;
+  margin-bottom: 16px;
+  font-style: italic;
+}
+
 .battle-modal__close {
   display: block;
   margin: 0 auto;

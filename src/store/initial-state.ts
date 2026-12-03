@@ -4,6 +4,10 @@ import { hexKey, neighborsInBounds } from '../map/hex-utils';
 const MAP_WIDTH = 15;
 const MAP_HEIGHT = 12;
 
+// Garrison = Math.floor(totalPopulation * 0.3)
+// The garrison IS the spare population.
+// 10 total → 3 garrison, 25 total → 7 garrison
+
 const playerSettlement = {
   id: 'settlement-player-1',
   name: 'Home',
@@ -23,18 +27,22 @@ const initialAnimals: Array<{ id: string; kind: AnimalKind; coord: { col: number
   { id: 'animal-bear-2', kind: 'bear', coord: { col: 13, row: 7 } },
 ];
 
+// Neutral settlements: workforce + spare(garrison)
+// Stonebrook: 7 workforce + 3 spare = 10 total, garrison = 3
+// Ashvale: 11 workforce + 4 spare = 15 total, garrison = 4
+// Willowford: 9 workforce + 3 spare = 12 total, garrison = 3
+// Ironfen: 14 workforce + 6 spare = 20 total, garrison = 6
 const neutralSettlements = [
-  { id: 'settlement-neutral-nw', name: 'Stonebrook', coord: { col: 2, row: 2 } },
-  { id: 'settlement-neutral-ne', name: 'Ashvale', coord: { col: 12, row: 2 } },
-  { id: 'settlement-neutral-sw', name: 'Willowford', coord: { col: 2, row: 9 } },
-  { id: 'settlement-neutral-se', name: 'Ironfen', coord: { col: 12, row: 9 } },
+  { id: 'settlement-neutral-nw', name: 'Stonebrook', coord: { col: 2, row: 2 }, population: { workforce: 7, spare: 3 } },
+  { id: 'settlement-neutral-ne', name: 'Ashvale', coord: { col: 12, row: 2 }, population: { workforce: 11, spare: 4 } },
+  { id: 'settlement-neutral-sw', name: 'Willowford', coord: { col: 2, row: 9 }, population: { workforce: 9, spare: 3 } },
+  { id: 'settlement-neutral-se', name: 'Ironfen', coord: { col: 12, row: 9 }, population: { workforce: 14, spare: 6 } },
 ].map((s) => ({
   ...s,
   faction: 'neutral' as const,
   buildings: [],
   buildQueue: [],
   recruitQueue: [],
-  population: { workforce: 0, spare: 0 },
 }));
 
 const playerGeneral = {

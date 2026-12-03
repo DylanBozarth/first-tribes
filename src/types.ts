@@ -73,6 +73,7 @@ export interface BattleResult {
   defenderSize: number;
   winnerFaction: Faction;
   wasTie: boolean;
+  capturedSettlementId?: string;
 }
 
 export interface Resources {

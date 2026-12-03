@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import { MapControls } from '@react-three/drei';
+import { MapControls, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useAppDispatch, useAppSelector } from '../store';
 import { hexClicked } from '../store/gameSlice';
@@ -90,6 +90,8 @@ interface SettlementTokenProps {
   interactive: boolean;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
   population?: Population;
+  showPopulation: boolean;
+  attackTarget?: boolean;
 }
 
 const SETTLEMENT_ROOF_COLORS: Record<Faction, string> = {
@@ -113,8 +115,17 @@ function SettlementToken({
   interactive,
   onPick,
   population,
+  showPopulation,
+  attackTarget,
 }: SettlementTokenProps) {
   const [x, , z] = coordToWorld(coord);
+  const emissive = attackTarget
+    ? ATTACK_TARGET_EMISSIVE
+    : selected
+      ? SELECTED_EMISSIVE
+      : '#000';
+  const emissiveIntensity = attackTarget || selected ? 0.55 : 0;
+
   return (
     <group
       position={[x, HEX_PRISM_HEIGHT, z]}
@@ -131,25 +142,27 @@ function SettlementToken({
         <boxGeometry args={[0.55, 0.5, 0.55]} />
         <meshStandardMaterial
           color={SETTLEMENT_BODY_COLORS[faction]}
-          emissive={selected ? SELECTED_EMISSIVE : '#000'}
-          emissiveIntensity={selected ? 0.45 : 0}
+          emissive={emissive}
+          emissiveIntensity={emissiveIntensity}
         />
       </mesh>
       <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
         <coneGeometry args={[0.45, 0.4, 4]} />
         <meshStandardMaterial color={SETTLEMENT_ROOF_COLORS[faction]} />
       </mesh>
-      {population && faction === 'player' && (
-        <group position={[0, -0.05, 0]}>
-          <mesh position={[-0.2, 0.08, 0.3]}>
-            <sphereGeometry args={[0.06, 8, 8]} />
-            <meshStandardMaterial color="#5a9a6a" emissive="#5a9a6a" emissiveIntensity={0.4} />
-          </mesh>
-          <mesh position={[0.2, 0.08, 0.3]}>
-            <sphereGeometry args={[0.06, 8, 8]} />
-            <meshStandardMaterial color="#c7a44e" emissive="#c7a44e" emissiveIntensity={0.4} />
-          </mesh>
-        </group>
+      {showPopulation && population && (
+        <Html position={[0, -0.15, 0.55]} center transform>
+          <div className="settlement-pop-badges">
+            <span className="pop-badge pop-badge--workforce">
+              <span className="pop-badge__icon">👷</span>
+              <span className="pop-badge__value">{population.workforce}</span>
+            </span>
+            <span className="pop-badge pop-badge--spare">
+              <span className="pop-badge__icon">⚔️</span>
+              <span className="pop-badge__value">{population.spare}</span>
+            </span>
+          </div>
+        </Html>
       )}
     </group>
   );
@@ -281,7 +294,8 @@ function Scene() {
     ? game.generals.find((g) => g.id === game.selectedGeneralId)
     : null;
 
-  const moveTargets = useMemo<Set<HexKey>>(() => {
+  // Adjacent hexes the selected general can move to or attack
+  const adjacentHexes = useMemo<Set<HexKey>>(() => {
     const set = new Set<HexKey>();
     if (
       selectedGeneral &&
@@ -294,6 +308,24 @@ function Scene() {
     }
     return set;
   }, [selectedGeneral, game.mapWidth, game.mapHeight]);
+
+  // Settlements that are attack targets (enemy/neutral on adjacent hexes)
+  const attackTargetSettlements = useMemo<Set<string>>(() => {
+    const set = new Set<string>();
+    if (
+      selectedGeneral &&
+      selectedGeneral.faction === 'player' &&
+      !selectedGeneral.hasMovedThisTurn
+    ) {
+      for (const settlement of game.settlements) {
+        if (settlement.faction === 'player') continue;
+        if (adjacentHexes.has(hexKey(settlement.coord))) {
+          set.add(settlement.id);
+        }
+      }
+    }
+    return set;
+  }, [selectedGeneral, game.settlements, adjacentHexes]);
 
   function visibilityFor(coord: HexCoord): HexVisibility {
     const key = hexKey(coord);
@@ -324,19 +356,25 @@ function Scene() {
         const key = hexKey(coord);
         const isSelectedGeneralHex =
           !!selectedGeneral && sameHex(selectedGeneral.coord, coord);
-        const isMoveTarget = moveTargets.has(key);
-        const enemyHere = game.generals.find(
+        const isAdjacentHex = adjacentHexes.has(key);
+        const enemyGeneralHere = game.generals.find(
           (g) => g.faction !== 'player' && sameHex(g.coord, coord),
         );
-        const isAttackTarget = isMoveTarget && !!enemyHere && vis === 'visible';
+        const animalHere = game.animals.find((a) => sameHex(a.coord, coord));
+        const enemySettlementHere = game.settlements.find(
+          (s) => s.faction !== 'player' && sameHex(s.coord, coord),
+        );
+        const isAttackTarget = isAdjacentHex && !!(enemyGeneralHere || animalHere || enemySettlementHere);
+        const isMoveTarget = isAdjacentHex && !isAttackTarget && vis === 'visible';
+        const isAttackVisible = isAttackTarget && vis === 'visible';
         return (
           <HexTile
             key={key}
             coord={coord}
             visibility={vis}
             selected={isSelectedGeneralHex}
-            moveTarget={isMoveTarget && !isAttackTarget}
-            attackTarget={isAttackTarget}
+            moveTarget={isMoveTarget}
+            attackTarget={isAttackVisible}
             onPick={handlePick}
           />
         );
@@ -344,8 +382,11 @@ function Scene() {
 
       {game.settlements.map((settlement) => {
         const vis = visibilityFor(settlement.coord);
+        const isPlayer = settlement.faction === 'player';
         const alwaysVisible = settlement.faction === 'neutral';
-        if (!alwaysVisible && vis === 'unseen') return null;
+        if (!isPlayer && !alwaysVisible && vis === 'unseen') return null;
+        const isAttackTarget = attackTargetSettlements.has(settlement.id);
+        const showPop = isPlayer || (alwaysVisible && vis !== 'unseen');
         return (
           <SettlementToken
             key={settlement.id}
@@ -353,7 +394,9 @@ function Scene() {
             faction={settlement.faction}
             selected={game.selectedSettlementId === settlement.id}
             interactive={settlement.faction === 'player'}
-            population={settlement.faction === 'player' ? settlement.population : undefined}
+            population={settlement.population}
+            showPopulation={showPop}
+            attackTarget={isAttackTarget && vis === 'visible'}
             onPick={handlePick}
           />
         );

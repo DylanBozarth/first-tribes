@@ -17,8 +17,16 @@ function nextId(prefix: string): string {
   return `${prefix}-${idCounter}`;
 }
 
-// Food generated per farm = settlement's workforce
-// If no farms exist, workforce produces nothing.
+// Garrison threshold based on workforce (stable after capture).
+// Growth fills spare up to this threshold, then grows workforce.
+// e.g. 10 workforce → 3 garrison, 25 workforce → 7 garrison
+function garrisonThreshold(workforce: number): number {
+  return Math.floor(workforce * 0.3);
+}
+
+// Population grows every 3 turns.
+// New population fills spare up to the garrison threshold, then goes to workforce.
+const POPULATION_GROWTH_INTERVAL = 3;
 
 const ARMY_SUBUNIT_CAP = 20;
 
@@ -118,6 +126,55 @@ const gameSlice = createSlice({
           state.lastBattle = result;
           if (playerWins) {
             state.animals = state.animals.filter((a) => a.id !== animalOnTarget.id);
+            selectedGeneral.coord = target;
+            selectedGeneral.hasMovedThisTurn = true;
+          } else {
+            state.generals = state.generals.filter((g) => g.id !== selectedGeneral.id);
+            state.selectedGeneralId = null;
+          }
+          markPlayerVisibilityExplored(state);
+          return;
+        }
+
+        // Check for enemy/neutral settlement — triggers capture battle
+        const enemySettlementOnTarget = state.settlements.find(
+          (s) => s.faction !== 'player' && sameHex(s.coord, target),
+        );
+        if (enemySettlementOnTarget) {
+          const armySize = 1 + selectedGeneral.subUnits.length;
+          const garrisonSize = enemySettlementOnTarget.population.spare;
+          const playerWins = armySize > garrisonSize;
+          const isTie = armySize === garrisonSize;
+
+          const result: BattleResult = {
+            attackerName: selectedGeneral.name,
+            defenderName: `${enemySettlementOnTarget.name} Garrison`,
+            attackerFaction: 'player',
+            defenderFaction: enemySettlementOnTarget.faction,
+            attackerSize: armySize,
+            defenderSize: garrisonSize,
+            winnerFaction: playerWins
+              ? 'player'
+              : isTie
+                ? (Math.random() < 0.5 ? 'player' : enemySettlementOnTarget.faction)
+                : enemySettlementOnTarget.faction,
+            wasTie: isTie,
+          };
+
+          // If it was a tie and the roll went for the defender
+          if (isTie && result.winnerFaction !== 'player') {
+            // defender wins
+          }
+
+          state.lastBattle = result;
+
+          if (result.winnerFaction === 'player') {
+            // Capture the settlement
+            result.capturedSettlementId = enemySettlementOnTarget.id;
+            enemySettlementOnTarget.faction = 'player';
+            enemySettlementOnTarget.population.spare = 0; // Garrison destroyed
+            enemySettlementOnTarget.buildQueue = [];
+            enemySettlementOnTarget.recruitQueue = [];
             selectedGeneral.coord = target;
             selectedGeneral.hasMovedThisTurn = true;
           } else {
@@ -278,6 +335,19 @@ const gameSlice = createSlice({
         if (valid.length === 0) continue;
         const next = valid[Math.floor(Math.random() * valid.length)];
         animal.coord = next;
+      }
+
+      // Population growth every POPULATION_GROWTH_INTERVAL turns
+      if (state.turn % POPULATION_GROWTH_INTERVAL === 0) {
+        for (const settlement of state.settlements) {
+          if (settlement.faction !== 'player') continue;
+          const threshold = garrisonThreshold(settlement.population.workforce);
+          if (settlement.population.spare < threshold) {
+            settlement.population.spare += 1;
+          } else {
+            settlement.population.workforce += 1;
+          }
+        }
       }
 
       markPlayerVisibilityExplored(state);

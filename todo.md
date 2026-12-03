@@ -15,6 +15,8 @@ little features:
 Starvation mechanics
 more buildings 
 creeps
+add hitpoints and injuries to soliders
 experience mechanic
 more resources and resource generation
 terrain and 3d models 
+population system (current step)

@@ -9,6 +9,7 @@ export function BattleModal() {
   if (!battle) return null;
 
   const playerWon = battle.winnerFaction === 'player';
+  const isCapture = !!battle.capturedSettlementId;
 
   return (
     <div className="battle-modal__backdrop" onClick={() => dispatch(closeBattleModal())}>
@@ -17,7 +18,13 @@ export function BattleModal() {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="battle-modal__title">
-          {playerWon ? 'Victory' : 'Defeat'}
+          {isCapture
+            ? playerWon
+              ? 'Settlement Captured!'
+              : 'Capture Failed'
+            : playerWon
+              ? 'Victory'
+              : 'Defeat'}
           {battle.wasTie ? ' (tied, rolled)' : ''}
         </h2>
         <div className="battle-modal__row">
@@ -33,6 +40,11 @@ export function BattleModal() {
             <div className="battle-modal__size">Size {battle.defenderSize}</div>
           </div>
         </div>
+        {isCapture && playerWon && (
+          <div className="battle-modal__capture-note">
+            Garrison destroyed. Workforce retained.
+          </div>
+        )}
         <button
           type="button"
           className="battle-modal__close"

@@ -18,3 +18,42 @@
   cursor: grabbing;
 }
 
+/* Population badges rendered via drei Html */
+.settlement-pop-badges {
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pop-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.pop-badge--workforce {
+  background: rgba(90, 154, 106, 0.85);
+  color: #e0f5e8;
+}
+
+.pop-badge--spare {
+  background: rgba(199, 164, 78, 0.85);
+  color: #1a1a10;
+}
+
+.pop-badge__icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.pop-badge__value {
+  font-variant-numeric: tabular-nums;
+}

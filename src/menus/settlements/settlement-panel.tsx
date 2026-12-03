@@ -9,7 +9,7 @@ import type { BuildingKind } from '../../types';
 import './settlement-panel.css';
 
 const BUILDINGS: Array<{ kind: BuildingKind; label: string; description: string }> = [
-  { kind: 'farm', label: 'Farm', description: '+1 food per turn.' },
+  { kind: 'farm', label: 'Farm', description: '+workforce food per turn.' },
   { kind: 'barracks', label: 'Barracks', description: 'Unlocks spearman recruitment.' },
 ];
 
@@ -49,22 +49,30 @@ export function SettlementPanel() {
 
       <section className="settlement-panel__section">
         <h3>Population</h3>
-        <div className="settlement-panel__population">
-          <div className="settlement-panel__pop-stat">
-            <WorkforceIcon />
-            <div className="settlement-panel__pop-info">
-              <div className="settlement-panel__pop-value">{settlement.population.workforce}</div>
-              <div className="settlement-panel__pop-label">Workforce</div>
+        <ul className="settlement-panel__list">
+          <li className="settlement-panel__row">
+            <div className="settlement-panel__row-main">
+              <div className="settlement-panel__row-title">
+                <span className="pop-badge__icon">👷</span> Workforce
+              </div>
+              <div className="settlement-panel__row-desc">Generates resources.</div>
             </div>
-          </div>
-          <div className="settlement-panel__pop-stat">
-            <SpareIcon />
-            <div className="settlement-panel__pop-info">
-              <div className="settlement-panel__pop-value">{settlement.population.spare}</div>
-              <div className="settlement-panel__pop-label">Spare</div>
+            <div className="settlement-panel__row-value">
+              {settlement.population.workforce}
             </div>
-          </div>
-        </div>
+          </li>
+          <li className="settlement-panel__row">
+            <div className="settlement-panel__row-main">
+              <div className="settlement-panel__row-title">
+                <span className="pop-badge__icon">⚔️</span> Spare
+              </div>
+              <div className="settlement-panel__row-desc">Available for recruitment.</div>
+            </div>
+            <div className="settlement-panel__row-value">
+              {settlement.population.spare}
+            </div>
+          </li>
+        </ul>
       </section>
 
       <section className="settlement-panel__section">
@@ -138,29 +146,5 @@ export function SettlementPanel() {
         </ul>
       </section>
     </aside>
-  );
-}
-
-function WorkforceIcon() {
-  return (
-    <svg viewBox="0 0 40 40" width="28" height="28" aria-hidden="true">
-      {/* 3 small figures representing workforce */}
-      <circle cx="13" cy="12" r="3" fill="#5a9a6a" />
-      <rect x="10.5" y="16" width="5" height="8" rx="1.5" fill="#5a9a6a" />
-      <circle cx="20" cy="10" r="3" fill="#5a9a6a" />
-      <rect x="17.5" y="14" width="5" height="10" rx="1.5" fill="#5a9a6a" />
-      <circle cx="27" cy="12" r="3" fill="#5a9a6a" />
-      <rect x="24.5" y="16" width="5" height="8" rx="1.5" fill="#5a9a6a" />
-    </svg>
-  );
-}
-
-function SpareIcon() {
-  return (
-    <svg viewBox="0 0 40 40" width="28" height="28" aria-hidden="true">
-      {/* Single figure representing spare pop */}
-      <circle cx="20" cy="11" r="4" fill="#c7a44e" />
-      <rect x="16" y="16" width="8" height="11" rx="2" fill="#c7a44e" />
-    </svg>
   );
 }
