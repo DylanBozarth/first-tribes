@@ -17,7 +17,8 @@ function nextId(prefix: string): string {
   return `${prefix}-${idCounter}`;
 }
 
-const FARM_FOOD_PER_TURN = 1;
+// Food generated per farm = settlement's workforce
+// If no farms exist, workforce produces nothing.
 
 const ARMY_SUBUNIT_CAP = 20;
 
@@ -194,6 +195,7 @@ const gameSlice = createSlice({
       const { settlementId, kind } = action.payload;
       const settlement = state.settlements.find((s) => s.id === settlementId);
       if (!settlement) return;
+      if (settlement.population.spare <= 0) return;
       if (kind === 'spearman') {
         const hasBarracks = settlement.buildings.some((b) => b.kind === 'barracks');
         if (!hasBarracks) return;
@@ -205,6 +207,7 @@ const gameSlice = createSlice({
       const projectedSize =
         generalOnHex.subUnits.length + settlement.recruitQueue.length;
       if (projectedSize >= ARMY_SUBUNIT_CAP) return;
+      settlement.population.spare -= 1;
       settlement.recruitQueue.push({
         id: nextId('recruit'),
         kind,
@@ -245,10 +248,12 @@ const gameSlice = createSlice({
 
       for (const settlement of state.settlements) {
         if (settlement.faction !== 'player') continue;
-        for (const building of settlement.buildings) {
-          if (building.kind === 'farm') {
-            state.resources.food += FARM_FOOD_PER_TURN;
-          }
+        const numFarms = settlement.buildings.filter(
+          (b) => b.kind === 'farm',
+        ).length;
+        if (numFarms > 0) {
+          // Each farm generates food equal to the settlement's workforce
+          state.resources.food += settlement.population.workforce * numFarms;
         }
       }
 

@@ -4,7 +4,7 @@ import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useAppDispatch, useAppSelector } from '../store';
 import { hexClicked } from '../store/gameSlice';
-import type { AnimalKind, Faction, HexCoord, HexKey } from '../types';
+import type { AnimalKind, Faction, HexCoord, HexKey, Population } from '../types';
 import { hexKey, neighborsInBounds, sameHex } from './hex-utils';
 import './campaign-map.css';
 
@@ -89,6 +89,7 @@ interface SettlementTokenProps {
   selected: boolean;
   interactive: boolean;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
+  population?: Population;
 }
 
 const SETTLEMENT_ROOF_COLORS: Record<Faction, string> = {
@@ -111,6 +112,7 @@ function SettlementToken({
   selected,
   interactive,
   onPick,
+  population,
 }: SettlementTokenProps) {
   const [x, , z] = coordToWorld(coord);
   return (
@@ -137,6 +139,18 @@ function SettlementToken({
         <coneGeometry args={[0.45, 0.4, 4]} />
         <meshStandardMaterial color={SETTLEMENT_ROOF_COLORS[faction]} />
       </mesh>
+      {population && faction === 'player' && (
+        <group position={[0, -0.05, 0]}>
+          <mesh position={[-0.2, 0.08, 0.3]}>
+            <sphereGeometry args={[0.06, 8, 8]} />
+            <meshStandardMaterial color="#5a9a6a" emissive="#5a9a6a" emissiveIntensity={0.4} />
+          </mesh>
+          <mesh position={[0.2, 0.08, 0.3]}>
+            <sphereGeometry args={[0.06, 8, 8]} />
+            <meshStandardMaterial color="#c7a44e" emissive="#c7a44e" emissiveIntensity={0.4} />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 }
@@ -339,6 +353,7 @@ function Scene() {
             faction={settlement.faction}
             selected={game.selectedSettlementId === settlement.id}
             interactive={settlement.faction === 'player'}
+            population={settlement.faction === 'player' ? settlement.population : undefined}
             onPick={handlePick}
           />
         );

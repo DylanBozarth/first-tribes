@@ -39,6 +39,11 @@ export interface SubUnit {
   kind: SubUnitKind;
 }
 
+export interface Population {
+  workforce: number;
+  spare: number;
+}
+
 export interface Settlement {
   id: string;
   name: string;
@@ -47,6 +52,7 @@ export interface Settlement {
   buildings: Building[];
   buildQueue: BuildOrder[];
   recruitQueue: RecruitOrder[];
+  population: Population;
 }
 
 export interface General {

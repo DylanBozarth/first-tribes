@@ -12,6 +12,7 @@ const playerSettlement = {
   buildings: [],
   buildQueue: [],
   recruitQueue: [],
+  population: { workforce: 10, spare: 2 },
 };
 
 const initialAnimals: Array<{ id: string; kind: AnimalKind; coord: { col: number; row: number } }> = [
@@ -33,6 +34,7 @@ const neutralSettlements = [
   buildings: [],
   buildQueue: [],
   recruitQueue: [],
+  population: { workforce: 0, spare: 0 },
 }));
 
 const playerGeneral = {

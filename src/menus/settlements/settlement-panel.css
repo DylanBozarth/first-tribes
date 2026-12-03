@@ -137,3 +137,37 @@
   background: #7a5a1a;
   color: #f0e4c4;
 }
+
+.settlement-panel__population {
+  display: flex;
+  gap: 16px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #253542;
+  border-radius: 6px;
+}
+
+.settlement-panel__pop-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settlement-panel__pop-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.settlement-panel__pop-value {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #e8edf0;
+}
+
+.settlement-panel__pop-label {
+  font-size: 11px;
+  color: #a7b5c0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
