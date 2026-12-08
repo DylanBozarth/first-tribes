@@ -62,20 +62,29 @@ const gameSlice = createSlice({
     selectGeneral(state, action: PayloadAction<string>) {
       state.selectedGeneralId = action.payload;
       state.selectedSettlementId = null;
+      state.buildingMenuSettlementId = null;
     },
+    // Selecting a settlement also opens its building bubble menu.
     selectSettlement(state, action: PayloadAction<string>) {
       state.selectedSettlementId = action.payload;
       state.selectedGeneralId = null;
+      state.buildingMenuSettlementId = action.payload;
+    },
+    closeBuildingMenu(state) {
+      state.buildingMenuSettlementId = null;
     },
     clearSelection(state) {
       state.selectedGeneralId = null;
       state.selectedSettlementId = null;
+      state.buildingMenuSettlementId = null;
     },
     closeBattleModal(state) {
       state.lastBattle = null;
     },
     hexClicked(state, action: PayloadAction<HexCoord>) {
       const target = action.payload;
+      // Clicking the map closes any open building bubble menu.
+      state.buildingMenuSettlementId = null;
 
       const selectedGeneral = state.selectedGeneralId
         ? state.generals.find((g) => g.id === state.selectedGeneralId)
@@ -204,6 +213,7 @@ const gameSlice = createSlice({
       if (settlementOnTarget) {
         state.selectedSettlementId = settlementOnTarget.id;
         state.selectedGeneralId = null;
+        state.buildingMenuSettlementId = settlementOnTarget.id;
         return;
       }
 
@@ -332,6 +342,7 @@ const gameSlice = createSlice({
 export const {
   selectGeneral,
   selectSettlement,
+  closeBuildingMenu,
   clearSelection,
   closeBattleModal,
   hexClicked,

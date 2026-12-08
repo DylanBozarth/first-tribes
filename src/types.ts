@@ -107,6 +107,8 @@ export interface GameState {
   animals: Animal[];
   selectedGeneralId: string | null;
   selectedSettlementId: string | null;
+  // Settlement whose building bubble menu is open, if any.
+  buildingMenuSettlementId: string | null;
   exploredHexes: Record<HexKey, true>;
   lastBattle: BattleResult | null;
 }

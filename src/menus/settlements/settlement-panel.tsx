@@ -1,19 +1,12 @@
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
   clearSelection,
-  queueBuilding,
   queueRecruit,
 } from '../../store/gameSlice';
 import { sameHex } from '../../map/hex-utils';
 import { projectFood } from '../../store/food mechanics/food';
 import { POPULATION_CAP, countMilitaryMen, countWorkers } from '../../store/population mechanics/population';
-import type { BuildingKind } from '../../types';
 import './settlement-panel.css';
-
-const BUILDINGS: Array<{ kind: BuildingKind; label: string; description: string }> = [
-  { kind: 'farm', label: 'Farm', description: 'Produces food from this settlement’s workers each turn.' },
-  { kind: 'barracks', label: 'Barracks', description: 'Unlocks spearman recruitment.' },
-];
 
 export function SettlementPanel() {
   const dispatch = useAppDispatch();
@@ -138,43 +131,6 @@ export function SettlementPanel() {
           </ul>
         </section>
       )}
-
-      <section className="settlement-panel__section">
-        <h3>Buildings</h3>
-        <ul className="settlement-panel__list">
-          {BUILDINGS.map(({ kind, label, description }) => {
-            const built = settlement.buildings.some((b) => b.kind === kind);
-            const queued = settlement.buildQueue.find((b) => b.kind === kind);
-            return (
-              <li key={kind} className="settlement-panel__row">
-                <div className="settlement-panel__row-main">
-                  <div className="settlement-panel__row-title">{label}</div>
-                  <div className="settlement-panel__row-desc">{description}</div>
-                </div>
-                <div className="settlement-panel__row-action">
-                  {built && <span className="settlement-panel__tag">Built</span>}
-                  {!built && queued && (
-                    <span className="settlement-panel__tag settlement-panel__tag--pending">
-                      {queued.turnsRemaining} turn
-                    </span>
-                  )}
-                  {!built && !queued && (
-                    <button
-                      type="button"
-                      className="settlement-panel__button"
-                      onClick={() =>
-                        dispatch(queueBuilding({ settlementId: settlement.id, kind }))
-                      }
-                    >
-                      Build (1 turn)
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
 
       <section className="settlement-panel__section">
         <h3>Recruitment</h3>

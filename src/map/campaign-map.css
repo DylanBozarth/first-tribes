@@ -4,6 +4,8 @@
   background: #0b1a1f;
   overflow: hidden;
   position: relative;
+  /* Own stacking layer, so the map's 3D labels stay below full-screen menus. */
+  z-index: 0;
 }
 
 .campaign-map canvas {

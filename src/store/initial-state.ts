@@ -132,6 +132,7 @@ export function createInitialState(): GameState {
     animals: initialAnimals,
     selectedGeneralId: null,
     selectedSettlementId: null,
+    buildingMenuSettlementId: null,
     exploredHexes: computeInitialExplored(),
     lastBattle: null,
   };
