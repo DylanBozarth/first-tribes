@@ -8,7 +8,7 @@ import type {
 } from '../types';
 import { createInitialState } from './initial-state';
 import { hexKey, isAdjacent, neighborsInBounds, sameHex } from '../map/hex-utils';
-import { canBuildFarmOn } from '../map/terrain-map';
+import { buildBlockReason, isPassable } from '../map/terrain-map';
 import { resolveBattle } from '../units/combat';
 import { FOOD_PER_PERSON, projectFood } from './food mechanics/food';
 import {
@@ -107,7 +107,8 @@ const gameSlice = createSlice({
         selectedGeneral &&
         selectedGeneral.faction === 'player' &&
         !selectedGeneral.hasMovedThisTurn &&
-        isAdjacent(selectedGeneral.coord, target)
+        isAdjacent(selectedGeneral.coord, target) &&
+        isPassable(state.terrain[hexKey(target)])
       ) {
         const enemyOnTarget = state.generals.find(
           (g) => g.faction !== selectedGeneral.faction && sameHex(g.coord, target),
@@ -240,8 +241,8 @@ const gameSlice = createSlice({
       const { settlementId, kind } = action.payload;
       const settlement = state.settlements.find((s) => s.id === settlementId);
       if (!settlement) return;
-      // Farms check the terrain. Other buildings have no terrain rule yet.
-      if (kind === 'farm' && !canBuildFarmOn(state.terrain[hexKey(settlement.coord)])) return;
+      // Terrain can block a building (for example, farms need grassland or hills).
+      if (buildBlockReason(state.terrain[hexKey(settlement.coord)], kind)) return;
       const alreadyBuilt = settlement.buildings.some((b) => b.kind === kind);
       const alreadyQueued = settlement.buildQueue.some((b) => b.kind === kind);
       if (alreadyBuilt || alreadyQueued) return;
@@ -328,6 +329,7 @@ const gameSlice = createSlice({
       for (const animal of state.animals) {
         const options = neighborsInBounds(animal.coord, state.mapWidth, state.mapHeight);
         const valid = options.filter((h) => {
+          if (!isPassable(state.terrain[hexKey(h)])) return false;
           if (state.settlements.some((s) => sameHex(s.coord, h))) return false;
           if (state.generals.some((g) => sameHex(g.coord, h))) return false;
           if (state.animals.some((a) => a.id !== animal.id && sameHex(a.coord, h))) return false;

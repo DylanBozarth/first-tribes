@@ -1,4 +1,4 @@
-import type { HexCoord, HexKey, HexType } from '../types';
+import type { BuildingKind, HexCoord, HexKey, HexType } from '../types';
 import { hexKey, neighborsInBounds } from './hex-utils';
 
 // Fertility per hex, on a 1 (barren) to 10 (rich) scale.
@@ -18,14 +18,27 @@ export const HEX_TYPE_INFO: Record<HexType, HexTypeInfo> = {
   forest: { label: 'Forest', fertilityRange: [3, 8] },
   mountain: { label: 'Mountain', fertilityRange: [1, 2] },
   tundra: { label: 'Tundra', fertilityRange: [1, 2] },
+  // Water cannot be crossed or built on. Fertility is not used here.
+  seawater: { label: 'Seawater', fertilityRange: [1, 1] },
+  freshwater: { label: 'Freshwater', fertilityRange: [1, 1] },
 };
 
+// Water cannot be crossed or built on.
+export const WATER_TYPES: HexType[] = ['seawater', 'freshwater'];
+
+export function isPassable(type: HexType): boolean {
+  return !WATER_TYPES.includes(type);
+}
+
 // Farms can only be built on these terrain types. Other buildings have no
-// terrain rule yet.
+// terrain rule except water.
 export const FARM_TERRAIN: HexType[] = ['grassland', 'hills'];
 
-export function canBuildFarmOn(type: HexType): boolean {
-  return FARM_TERRAIN.includes(type);
+// Why a building cannot go on this terrain, or null if it can.
+export function buildBlockReason(type: HexType, kind: BuildingKind): string | null {
+  if (!isPassable(type)) return 'Cannot build on water';
+  if (kind === 'farm' && !FARM_TERRAIN.includes(type)) return 'Farms need grassland or hills';
+  return null;
 }
 
 // Share of all hexes for each terrain. Grassland takes whatever is left.
@@ -33,6 +46,9 @@ const MOUNTAIN_SHARE = 0.1;
 const HILLS_SHARE = 0.14;
 const TUNDRA_SHARE = 0.12;
 const FOREST_SHARE = 0.24;
+// Water shares. Sea sits along the left and right edges. Lakes are inland blobs.
+const SEA_SHARE = 0.08;
+const LAKE_SHARE = 0.05;
 
 // More passes make bigger, smoother clusters.
 const SMOOTHING_PASSES = 4;
@@ -108,27 +124,43 @@ export interface GeneratedTerrain {
 // - Tundra is the coldest ground, mostly near the top and bottom edges.
 // - Forest follows a wet-ground field, so it forms patches.
 // - Grassland is everything else.
-export function generateTerrain(width: number, height: number, seed: number): GeneratedTerrain {
+// `keepClear` lists hexes that must stay land (villages and units start there).
+export function generateTerrain(
+  width: number,
+  height: number,
+  seed: number,
+  keepClear: HexCoord[] = [],
+): GeneratedTerrain {
   const random = makeRandom(seed);
   const elevation = smoothedField(width, height, random);
   const coldNoise = smoothedField(width, height, random);
   const moisture = smoothedField(width, height, random);
   const fertilityNoise = smoothedField(width, height, random);
+  const lakeNoise = smoothedField(width, height, random);
+  const seaNoise = smoothedField(width, height, random);
 
   const keys: HexKey[] = [];
   const edgeness = new Map<HexKey, number>();
+  const sideness = new Map<HexKey, number>();
   const midRow = (height - 1) / 2;
+  const midCol = (width - 1) / 2;
   for (let row = 0; row < height; row++) {
     for (let col = 0; col < width; col++) {
       const key = hexKey({ col, row });
       keys.push(key);
       // 1 on the top and bottom rows, 0 in the middle.
       edgeness.set(key, midRow > 0 ? Math.abs(row - midRow) / midRow : 0);
+      // 1 on the left and right columns, 0 in the middle.
+      sideness.set(key, midCol > 0 ? Math.abs(col - midCol) / midCol : 0);
     }
   }
   const coldScore = new Map<HexKey, number>();
   for (const key of keys) {
     coldScore.set(key, 0.6 * (edgeness.get(key) ?? 0) + 0.4 * (coldNoise.get(key) ?? 0));
+  }
+  const seaScore = new Map<HexKey, number>();
+  for (const key of keys) {
+    seaScore.set(key, 0.6 * (sideness.get(key) ?? 0) + 0.4 * (seaNoise.get(key) ?? 0));
   }
 
   const total = keys.length;
@@ -137,8 +169,22 @@ export function generateTerrain(width: number, height: number, seed: number): Ge
     for (const key of picked) types.set(key, type);
   };
   const unassigned = () => keys.filter((key) => !types.has(key));
+  const clearKeys = new Set(keepClear.map((c) => hexKey(c)));
+  const waterCandidates = () => unassigned().filter((key) => !clearKeys.has(key));
 
-  assign(takeTop(keys, elevation, Math.round(total * MOUNTAIN_SHARE)), 'mountain');
+  // Water first, so land types never take the water's place.
+  assign(takeTop(waterCandidates(), seaScore, Math.round(total * SEA_SHARE)), 'seawater');
+  // Lakes never touch the sea: a lake next to salt water would turn fresh water salty.
+  const touchesSea = (key: HexKey): boolean => {
+    const [col, row] = key.split(',').map(Number);
+    return neighborsInBounds({ col, row }, width, height).some(
+      (n) => types.get(hexKey(n)) === 'seawater',
+    );
+  };
+  const lakeCandidates = () => waterCandidates().filter((key) => !touchesSea(key));
+  assign(takeTop(lakeCandidates(), lakeNoise, Math.round(total * LAKE_SHARE)), 'freshwater');
+
+  assign(takeTop(unassigned(), elevation, Math.round(total * MOUNTAIN_SHARE)), 'mountain');
   assign(takeTop(unassigned(), elevation, Math.round(total * HILLS_SHARE)), 'hills');
   assign(takeTop(unassigned(), coldScore, Math.round(total * TUNDRA_SHARE)), 'tundra');
   assign(takeTop(unassigned(), moisture, Math.round(total * FOREST_SHARE)), 'forest');

@@ -1,7 +1,8 @@
 import { useAppDispatch, useAppSelector } from '../store';
 import { clearInspectedHex } from '../store/gameSlice';
-import { hexDistance, hexKey } from '../map/hex-utils';
-import { HEX_TYPE_INFO } from '../map/terrain-map';
+import { hexKey } from '../map/hex-utils';
+import { travelTurns } from '../map/travel';
+import { HEX_TYPE_INFO, isPassable } from '../map/terrain-map';
 import { visibleHexKeys } from '../map/visibility';
 import type { AnimalKind, Faction } from '../types';
 import './tile-panel.css';
@@ -55,14 +56,18 @@ export function TilePanel() {
   else if (contents.length === 0) contentsText = 'Nothing';
   else contentsText = contents.join(', ');
 
-  // Your chieftain moves one hex per turn. Terrain does not slow it yet.
+  // Your chieftain moves one hex per turn and cannot enter water.
   const chieftain = game.generals.find((g) => g.faction === 'player');
   let travelText: string;
   if (!chieftain) {
     travelText = 'No chieftain';
+  } else if (!known) {
+    travelText = 'Unknown';
   } else {
-    const turns = hexDistance(chieftain.coord, coord);
-    if (turns === 0) travelText = 'Your chieftain is here';
+    const turns = travelTurns(game.terrain, game.mapWidth, game.mapHeight, chieftain.coord, coord);
+    if (turns === null) {
+      travelText = isPassable(game.terrain[key]) ? 'No land route' : 'Cannot enter water';
+    } else if (turns === 0) travelText = 'Your chieftain is here';
     else travelText = `${turns} ${turns === 1 ? 'turn' : 'turns'} from your chieftain`;
   }
 

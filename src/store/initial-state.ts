@@ -124,7 +124,15 @@ function computeInitialExplored(): Record<string, true> {
 }
 
 export function createInitialState(): GameState {
-  const generatedTerrain = generateTerrain(MAP_WIDTH, MAP_HEIGHT, MAP_SEED);
+  // Villages and units start on land, so keep their hexes out of the water.
+  const startingHexes = [
+    playerSettlement.coord,
+    ...neutralSettlements.map((s) => s.coord),
+    playerGeneral.coord,
+    outlawGeneral.coord,
+    ...initialAnimals.map((a) => a.coord),
+  ];
+  const generatedTerrain = generateTerrain(MAP_WIDTH, MAP_HEIGHT, MAP_SEED, startingHexes);
   return {
     mapWidth: MAP_WIDTH,
     mapHeight: MAP_HEIGHT,

@@ -19,7 +19,7 @@ export interface HexCoord {
 
 export type HexKey = string;
 
-export type HexType = 'grassland' | 'forest' | 'hills' | 'mountain' | 'tundra';
+export type HexType = 'grassland' | 'forest' | 'hills' | 'mountain' | 'tundra' | 'seawater' | 'freshwater';
 
 export interface Building {
   kind: BuildingKind;

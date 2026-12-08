@@ -9,6 +9,7 @@ import type { AnimalKind, Faction, HexCoord, HexKey, HexType } from '../types';
 import { countMilitaryMen, countWorkers } from '../store/population mechanics/population';
 import { hexKey, neighborsInBounds, sameHex } from './hex-utils';
 import { visibleHexKeys } from './visibility';
+import { isPassable } from './terrain-map';
 import knightUrl from '../assets/kenney_mini-characters/Models/GLB format/character-knight.glb';
 import raiderUrl from '../assets/kenney_mini-characters/Models/GLB format/character-raider.glb';
 import './campaign-map.css';
@@ -35,6 +36,8 @@ const TERRAIN_COLORS: Record<HexType, string> = {
   hills: '#7d8a4e',
   mountain: '#6e6e78',
   tundra: '#b8cad0',
+  seawater: '#1b4a72',
+  freshwater: '#3f7fa8',
 };
 // Explored but not currently seen hexes are drawn at this brightness.
 const EXPLORED_BRIGHTNESS = 0.45;
@@ -396,11 +399,13 @@ function Scene() {
       !selectedGeneral.hasMovedThisTurn
     ) {
       for (const n of neighborsInBounds(selectedGeneral.coord, game.mapWidth, game.mapHeight)) {
+        // Water cannot be entered, so it is never highlighted as a move.
+        if (!isPassable(game.terrain[hexKey(n)])) continue;
         set.add(hexKey(n));
       }
     }
     return set;
-  }, [selectedGeneral, game.mapWidth, game.mapHeight]);
+  }, [selectedGeneral, game.mapWidth, game.mapHeight, game.terrain]);
 
   // Settlements that are attack targets (enemy/neutral on adjacent hexes)
   const attackTargetSettlements = useMemo<Set<string>>(() => {

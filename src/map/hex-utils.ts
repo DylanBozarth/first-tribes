@@ -80,17 +80,6 @@ export function neighborsInBounds(coord: HexCoord, width: number, height: number
   return neighbors(coord).filter((n) => inBounds(n, width, height));
 }
 
-// Number of hex steps between two coords (the shortest path, ignoring terrain).
-// Converts odd-row offset coords to cube coords first.
-export function hexDistance(a: HexCoord, b: HexCoord): number {
-  const aq = a.col - (a.row - (a.row & 1)) / 2;
-  const bq = b.col - (b.row - (b.row & 1)) / 2;
-  const dq = aq - bq;
-  const dr = a.row - b.row;
-  const ds = -dq - dr;
-  return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(ds));
-}
-
 export function isAdjacent(a: HexCoord, b: HexCoord): boolean {
   return neighbors(a).some((n) => sameHex(n, b));
 }

@@ -23,7 +23,7 @@ import {
   FERTILITY_MAX,
   FERTILITY_MIN,
   HEX_TYPE_INFO,
-  canBuildFarmOn,
+  buildBlockReason,
 } from '../../../map/terrain-map';
 import { hexKey, neighborsByDirection } from '../../../map/hex-utils';
 import './building-menu.css';
@@ -322,7 +322,7 @@ export function BuildingMenu() {
               const built = settlement.buildings.some((b) => b.kind === kind);
               const queued = settlement.buildQueue.find((b) => b.kind === kind);
               // Only farms check the terrain for now.
-              const terrainBlocked = kind === 'farm' && !canBuildFarmOn(centerTerrain);
+              const blockReason = buildBlockReason(centerTerrain, kind);
               return (
                 <article key={kind} className="building-menu__card">
                   <div className="building-menu__icon" aria-hidden="true">{icon}</div>
@@ -335,12 +335,12 @@ export function BuildingMenu() {
                         Under construction · {queued.turnsRemaining} turn
                       </span>
                     )}
-                    {!built && !queued && terrainBlocked && (
+                    {!built && !queued && blockReason && (
                       <span className="building-menu__tag building-menu__tag--blocked">
-                        Farms need grassland or hills
+                        {blockReason}
                       </span>
                     )}
-                    {!built && !queued && !terrainBlocked && (
+                    {!built && !queued && !blockReason && (
                       <button
                         type="button"
                         className="building-menu__button"
