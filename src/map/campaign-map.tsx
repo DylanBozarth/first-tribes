@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useAppDispatch, useAppSelector } from '../store';
 import { hexClicked, selectGeneral, selectSettlement } from '../store/gameSlice';
-import type { AnimalKind, Faction, HexCoord, HexKey, Population } from '../types';
+import type { AnimalKind, Faction, HexCoord, HexKey } from '../types';
+import { countMilitaryMen, countWorkers } from '../store/population mechanics/population';
 import { hexKey, neighborsInBounds, sameHex } from './hex-utils';
 import knightUrl from '../assets/kenney_mini-characters/Models/GLB format/character-knight.glb';
 import raiderUrl from '../assets/kenney_mini-characters/Models/GLB format/character-raider.glb';
@@ -134,7 +135,9 @@ interface SettlementTokenProps {
   selected: boolean;
   onSelect: () => void;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
-  population?: Population;
+  // Workers (aged 15-64) and military-age men (aged 16-45). Undefined hides the badges.
+  workers?: number;
+  men?: number;
   showPopulation: boolean;
   // Only player settlements track food; undefined hides the food badge.
   food?: number;
@@ -162,7 +165,8 @@ function SettlementToken({
   selected,
   onSelect,
   onPick,
-  population,
+  workers,
+  men,
   showPopulation,
   food,
   attackTarget,
@@ -198,16 +202,16 @@ function SettlementToken({
         </mesh>
       </group>
       <NamePlate text={name} position={[0, 0.02, 0.66]} onClick={handleClick} />
-      {showPopulation && population && (
+      {showPopulation && workers !== undefined && men !== undefined && (
         <Html position={[0, 1.05, 0]} center>
           <div className="settlement-pop-badges">
             <span className="pop-badge pop-badge--workforce">
               <span className="pop-badge__icon">👷</span>
-              <span className="pop-badge__value">{population.workforce}</span>
+              <span className="pop-badge__value">{workers}</span>
             </span>
             <span className="pop-badge pop-badge--spare">
               <span className="pop-badge__icon">⚔️</span>
-              <span className="pop-badge__value">{population.spare}</span>
+              <span className="pop-badge__value">{men}</span>
             </span>
             {food !== undefined && (
               <span className="pop-badge pop-badge--food">
@@ -489,7 +493,8 @@ function Scene() {
             faction={settlement.faction}
             selected={game.selectedSettlementId === settlement.id}
             onSelect={() => dispatch(selectSettlement(settlement.id))}
-            population={settlement.population}
+            workers={countWorkers(settlement.people)}
+            men={countMilitaryMen(settlement.people)}
             showPopulation={showPop}
             food={isPlayer ? settlement.food : undefined}
             attackTarget={isAttackTarget && vis === 'visible'}

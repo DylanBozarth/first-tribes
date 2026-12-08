@@ -1,0 +1,1 @@
+// starvation affects a whole settlement. Ignore this for now.

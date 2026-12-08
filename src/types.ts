@@ -39,9 +39,13 @@ export interface SubUnit {
   kind: SubUnitKind;
 }
 
-export interface Population {
-  workforce: number;
-  spare: number;
+export type Sex = 'male' | 'female';
+
+export interface Person {
+  id: string;
+  sex: Sex;
+  // Age in years. One turn is one year.
+  age: number;
 }
 
 export interface Settlement {
@@ -52,7 +56,9 @@ export interface Settlement {
   buildings: Building[];
   buildQueue: BuildOrder[];
   recruitQueue: RecruitOrder[];
-  population: Population;
+  people: Person[];
+  // Public order on a 1 (rebellious) to 10 (ecstatic) scale.
+  publicOrder: number;
   food: number;
   // Extra food per turn on top of the food that matches the settlement's residents.
   // 0 means the settlement exactly feeds its people. Negative values create a deficit.
@@ -82,9 +88,11 @@ export interface BattleResult {
   capturedSettlementId?: string;
 }
 
+// Shared empire-wide pool.
 export interface Resources {
-  materials: number;
-  gold: number;
+  wood: number;
+  leather: number;
+  stone: number;
 }
 
 export interface GameState {
@@ -92,6 +100,8 @@ export interface GameState {
   mapHeight: number;
   turn: number;
   resources: Resources;
+  // One value for the whole empire, clamped to -100..100.
+  gravitas: number;
   settlements: Settlement[];
   generals: General[];
   animals: Animal[];

@@ -9,7 +9,15 @@ import type {
 import { createInitialState } from './initial-state';
 import { hexKey, isAdjacent, neighborsInBounds, sameHex } from '../map/hex-utils';
 import { resolveBattle } from '../units/combat';
-import { FOOD_PER_PERSON, projectFood } from './food';
+import { FOOD_PER_PERSON, projectFood } from './food mechanics/food';
+import {
+  TURNS_PER_YEAR,
+  advancePopulationOneYear,
+  countMilitaryMen,
+  removeMilitaryMen,
+  removeRandomPeople,
+  takeMilitaryMan,
+} from './population mechanics/population';
 import type { GameState } from '../types';
 
 let idCounter = 1;
@@ -17,17 +25,6 @@ function nextId(prefix: string): string {
   idCounter += 1;
   return `${prefix}-${idCounter}`;
 }
-
-// Garrison threshold based on workforce (stable after capture).
-// Growth fills spare up to this threshold, then grows workforce.
-// e.g. 10 workforce → 3 garrison, 25 workforce → 7 garrison
-function garrisonThreshold(workforce: number): number {
-  return Math.floor(workforce * 0.3);
-}
-
-// Population grows every 3 turns.
-// New population fills spare up to the garrison threshold, then goes to workforce.
-const POPULATION_GROWTH_INTERVAL = 3;
 
 const ARMY_SUBUNIT_CAP = 20;
 
@@ -143,7 +140,7 @@ const gameSlice = createSlice({
         );
         if (enemySettlementOnTarget) {
           const armySize = 1 + selectedGeneral.subUnits.length;
-          const garrisonSize = enemySettlementOnTarget.population.spare;
+          const garrisonSize = countMilitaryMen(enemySettlementOnTarget.people);
           const playerWins = armySize > garrisonSize;
           const isTie = armySize === garrisonSize;
 
@@ -173,7 +170,7 @@ const gameSlice = createSlice({
             // Capture the settlement
             result.capturedSettlementId = enemySettlementOnTarget.id;
             enemySettlementOnTarget.faction = 'player';
-            enemySettlementOnTarget.population.spare = 0; // Garrison destroyed
+            removeMilitaryMen(enemySettlementOnTarget.people); // Garrison destroyed
             enemySettlementOnTarget.buildQueue = [];
             enemySettlementOnTarget.recruitQueue = [];
             selectedGeneral.coord = target;
@@ -232,7 +229,7 @@ const gameSlice = createSlice({
       const { settlementId, kind } = action.payload;
       const settlement = state.settlements.find((s) => s.id === settlementId);
       if (!settlement) return;
-      if (settlement.population.spare <= 0) return;
+      if (countMilitaryMen(settlement.people) <= 0) return;
       if (kind === 'spearman') {
         const hasBarracks = settlement.buildings.some((b) => b.kind === 'barracks');
         if (!hasBarracks) return;
@@ -244,7 +241,7 @@ const gameSlice = createSlice({
       const projectedSize =
         generalOnHex.subUnits.length + settlement.recruitQueue.length;
       if (projectedSize >= ARMY_SUBUNIT_CAP) return;
-      settlement.population.spare -= 1;
+      takeMilitaryMan(settlement.people);
       settlement.recruitQueue.push({
         id: nextId('recruit'),
         kind,
@@ -294,15 +291,8 @@ const gameSlice = createSlice({
         if (settlement.food < 0) {
           const deficit = -settlement.food;
           settlement.food = 0;
-          let lost = Math.min(
-            settlement.population.workforce + settlement.population.spare,
-            Math.ceil(deficit / FOOD_PER_PERSON),
-          );
-          settlement.lastStarved = lost;
-          const fromSpare = Math.min(lost, settlement.population.spare);
-          settlement.population.spare -= fromSpare;
-          lost -= fromSpare;
-          settlement.population.workforce -= lost;
+          const toLose = Math.ceil(deficit / FOOD_PER_PERSON);
+          settlement.lastStarved = removeRandomPeople(settlement.people, toLose);
         }
       }
 
@@ -323,16 +313,12 @@ const gameSlice = createSlice({
         animal.coord = next;
       }
 
-      // Population growth every POPULATION_GROWTH_INTERVAL turns
-      if (state.turn % POPULATION_GROWTH_INTERVAL === 0) {
+      // Population advances once per year (every TURNS_PER_YEAR turns):
+      // everyone ages, some die, and women have children.
+      if (state.turn % TURNS_PER_YEAR === 0) {
         for (const settlement of state.settlements) {
           if (settlement.faction !== 'player') continue;
-          const threshold = garrisonThreshold(settlement.population.workforce);
-          if (settlement.population.spare < threshold) {
-            settlement.population.spare += 1;
-          } else {
-            settlement.population.workforce += 1;
-          }
+          advancePopulationOneYear(settlement.people, () => nextId('person'));
         }
       }
 

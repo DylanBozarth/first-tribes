@@ -1,11 +1,13 @@
 import { useAppDispatch, useAppSelector } from '../store';
 import { endTurn } from '../store/gameSlice';
+import { yearForTurn } from '../store/population mechanics/population';
 import './hud.css';
 
 export function Hud() {
   const dispatch = useAppDispatch();
   const turn = useAppSelector((s) => s.game.turn);
   const resources = useAppSelector((s) => s.game.resources);
+  const gravitas = useAppSelector((s) => s.game.gravitas);
   // Food is stored per settlement; the HUD shows the total across your settlements.
   const totalFood = useAppSelector((s) =>
     s.game.settlements
@@ -18,10 +20,12 @@ export function Hud() {
       <div className="hud__title">First Tribes</div>
       <div className="hud__resources">
         <ResourceChip label="Food" value={totalFood} tone="food" />
-        <ResourceChip label="Materials" value={resources.materials} tone="materials" />
-        <ResourceChip label="Gold" value={resources.gold} tone="gold" />
+        <ResourceChip label="Wood" value={resources.wood} tone="wood" />
+        <ResourceChip label="Leather" value={resources.leather} tone="leather" />
+        <ResourceChip label="Stone" value={resources.stone} tone="stone" />
+        <ResourceChip label="Gravitas" value={gravitas} tone="gravitas" />
       </div>
-      <div className="hud__turn">Turn {turn}</div>
+      <div className="hud__turn">Year {yearForTurn(turn)} · Turn {turn}</div>
       <button
         type="button"
         className="hud__end-turn"
@@ -36,7 +40,7 @@ export function Hud() {
 interface ResourceChipProps {
   label: string;
   value: number;
-  tone: 'food' | 'materials' | 'gold';
+  tone: 'food' | 'wood' | 'leather' | 'stone' | 'gravitas';
 }
 
 function ResourceChip({ label, value, tone }: ResourceChipProps) {

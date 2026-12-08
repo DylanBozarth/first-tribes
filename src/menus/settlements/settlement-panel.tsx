@@ -5,12 +5,13 @@ import {
   queueRecruit,
 } from '../../store/gameSlice';
 import { sameHex } from '../../map/hex-utils';
-import { projectFood } from '../../store/food';
+import { projectFood } from '../../store/food mechanics/food';
+import { POPULATION_CAP, countMilitaryMen, countWorkers } from '../../store/population mechanics/population';
 import type { BuildingKind } from '../../types';
 import './settlement-panel.css';
 
 const BUILDINGS: Array<{ kind: BuildingKind; label: string; description: string }> = [
-  { kind: 'farm', label: 'Farm', description: 'Produces food from this settlement’s workforce each turn.' },
+  { kind: 'farm', label: 'Farm', description: 'Produces food from this settlement’s workers each turn.' },
   { kind: 'barracks', label: 'Barracks', description: 'Unlocks spearman recruitment.' },
 ];
 
@@ -33,7 +34,9 @@ export function SettlementPanel() {
   if (!settlement) return null;
 
   const hasBarracks = settlement.buildings.some((b) => b.kind === 'barracks');
-  const canRecruitSpearman = hasBarracks && !!generalOnHex && settlement.population.spare > 0;
+  const men = countMilitaryMen(settlement.people);
+  const workers = countWorkers(settlement.people);
+  const canRecruitSpearman = hasBarracks && !!generalOnHex && men > 0;
   const balance = projectFood(game)[settlement.id];
 
   return (
@@ -55,25 +58,37 @@ export function SettlementPanel() {
         <ul className="settlement-panel__list">
           <li className="settlement-panel__row">
             <div className="settlement-panel__row-main">
-              <div className="settlement-panel__row-title">
-                <span className="pop-badge__icon">👷</span> Workforce
-              </div>
-              <div className="settlement-panel__row-desc">Generates resources.</div>
+              <div className="settlement-panel__row-title">Total</div>
+              <div className="settlement-panel__row-desc">Everyone living here. Cap {POPULATION_CAP}.</div>
             </div>
             <div className="settlement-panel__row-value">
-              {settlement.population.workforce}
+              {settlement.people.length} / {POPULATION_CAP}
             </div>
           </li>
           <li className="settlement-panel__row">
             <div className="settlement-panel__row-main">
               <div className="settlement-panel__row-title">
-                <span className="pop-badge__icon">⚔️</span> Spare
+                <span className="pop-badge__icon">👷</span> Workers
               </div>
-              <div className="settlement-panel__row-desc">Available for recruitment.</div>
+              <div className="settlement-panel__row-desc">Aged 15–64. Work the farms.</div>
             </div>
-            <div className="settlement-panel__row-value">
-              {settlement.population.spare}
+            <div className="settlement-panel__row-value">{workers}</div>
+          </li>
+          <li className="settlement-panel__row">
+            <div className="settlement-panel__row-main">
+              <div className="settlement-panel__row-title">
+                <span className="pop-badge__icon">⚔️</span> Military-age men
+              </div>
+              <div className="settlement-panel__row-desc">Aged 16–45. Available for recruitment.</div>
             </div>
+            <div className="settlement-panel__row-value">{men}</div>
+          </li>
+          <li className="settlement-panel__row">
+            <div className="settlement-panel__row-main">
+              <div className="settlement-panel__row-title">Public order</div>
+              <div className="settlement-panel__row-desc">1 rebellious, 10 ecstatic.</div>
+            </div>
+            <div className="settlement-panel__row-value">{settlement.publicOrder} / 10</div>
           </li>
         </ul>
       </section>
@@ -168,7 +183,7 @@ export function SettlementPanel() {
             <div className="settlement-panel__row-main">
               <div className="settlement-panel__row-title">Spearman</div>
               <div className="settlement-panel__row-desc">
-                Requires Barracks, your chieftain on the hex, and spare population (−1 spare).
+                Requires Barracks, your chieftain on the hex, and a military-age man (−1 man).
               </div>
             </div>
             <div className="settlement-panel__row-action">

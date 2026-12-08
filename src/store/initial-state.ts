@@ -1,13 +1,20 @@
-import type { AnimalKind, GameState } from '../types';
+import type { AnimalKind, GameState, Person } from '../types';
 import { hexKey, neighborsInBounds } from '../map/hex-utils';
-import { FOOD_PER_ARMY_UNIT } from './food';
+import { FOOD_PER_ARMY_UNIT } from './food mechanics/food';
+import { PUBLIC_ORDER_START } from './public order mechanics/public-order';
+import { GRAVITAS_START } from './resources/gravitas';
 
 const MAP_WIDTH = 15;
 const MAP_HEIGHT = 12;
 
-// Garrison = Math.floor(totalPopulation * 0.3)
-// The garrison IS the spare population.
-// 10 total → 3 garrison, 25 total → 7 garrison
+// Starting people are listed by age. Men aged 16-45 are the military-age pool
+// (only they can join armies).
+function makePeople(settlementId: string, males: number[], females: number[]): Person[] {
+  return [
+    ...males.map((age, i) => ({ id: `${settlementId}-m${i}`, sex: 'male' as const, age })),
+    ...females.map((age, i) => ({ id: `${settlementId}-f${i}`, sex: 'female' as const, age })),
+  ];
+}
 
 const playerSettlement = {
   id: 'settlement-player-1',
@@ -17,7 +24,9 @@ const playerSettlement = {
   buildings: [],
   buildQueue: [],
   recruitQueue: [],
-  population: { workforce: 10, spare: 2 },
+  // 12 people, 2 of them military-age men (about 17%).
+  people: makePeople('settlement-player-1', [4, 9, 19, 27, 52], [6, 11, 18, 24, 33, 48, 61]),
+  publicOrder: PUBLIC_ORDER_START,
   food: 0,
   // Output matches the 12 residents; this adjustment covers the starting chieftain
   // (1 army unit), so Home is self-sufficient at the start.
@@ -33,22 +42,44 @@ const initialAnimals: Array<{ id: string; kind: AnimalKind; coord: { col: number
   { id: 'animal-bear-2', kind: 'bear', coord: { col: 13, row: 7 } },
 ];
 
-// Neutral settlements: workforce + spare(garrison)
-// Stonebrook: 7 workforce + 3 spare = 10 total, garrison = 3
-// Ashvale: 11 workforce + 4 spare = 15 total, garrison = 4
-// Willowford: 9 workforce + 3 spare = 12 total, garrison = 3
-// Ironfen: 14 workforce + 6 spare = 20 total, garrison = 6
+// Neutral settlements. Military-age men are roughly 20% of each population.
 const neutralSettlements = [
-  { id: 'settlement-neutral-nw', name: 'Stonebrook', coord: { col: 2, row: 2 }, population: { workforce: 7, spare: 3 } },
-  { id: 'settlement-neutral-ne', name: 'Ashvale', coord: { col: 12, row: 2 }, population: { workforce: 11, spare: 4 } },
-  { id: 'settlement-neutral-sw', name: 'Willowford', coord: { col: 2, row: 9 }, population: { workforce: 9, spare: 3 } },
-  { id: 'settlement-neutral-se', name: 'Ironfen', coord: { col: 12, row: 9 }, population: { workforce: 14, spare: 6 } },
-].map((s) => ({
+  {
+    id: 'settlement-neutral-nw',
+    name: 'Stonebrook',
+    coord: { col: 2, row: 2 },
+    males: [5, 12, 18, 44, 58],
+    females: [3, 9, 21, 30, 36],
+  },
+  {
+    id: 'settlement-neutral-ne',
+    name: 'Ashvale',
+    coord: { col: 12, row: 2 },
+    males: [2, 7, 11, 19, 23, 38, 55],
+    females: [4, 8, 14, 21, 27, 33, 46, 70],
+  },
+  {
+    id: 'settlement-neutral-sw',
+    name: 'Willowford',
+    coord: { col: 2, row: 9 },
+    males: [6, 10, 20, 30, 49, 62],
+    females: [3, 8, 15, 26, 35, 58],
+  },
+  {
+    id: 'settlement-neutral-se',
+    name: 'Ironfen',
+    coord: { col: 12, row: 9 },
+    males: [1, 5, 9, 14, 20, 25, 33, 42, 57, 68],
+    females: [2, 6, 10, 16, 22, 27, 35, 44, 53, 63],
+  },
+].map(({ males, females, ...s }) => ({
   ...s,
   faction: 'neutral' as const,
   buildings: [],
   buildQueue: [],
   recruitQueue: [],
+  people: makePeople(s.id, males, females),
+  publicOrder: PUBLIC_ORDER_START,
   food: 0,
   foodAdjustment: 0,
   lastStarved: 0,
@@ -94,7 +125,8 @@ export function createInitialState(): GameState {
     mapWidth: MAP_WIDTH,
     mapHeight: MAP_HEIGHT,
     turn: 1,
-    resources: { materials: 0, gold: 0 },
+    resources: { wood: 0, leather: 0, stone: 0 },
+    gravitas: GRAVITAS_START,
     settlements: [playerSettlement, ...neutralSettlements],
     generals: [playerGeneral, outlawGeneral],
     animals: initialAnimals,

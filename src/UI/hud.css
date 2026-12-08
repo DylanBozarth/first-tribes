@@ -53,12 +53,20 @@
   color: #8bd38b;
 }
 
-.resource-chip--materials .resource-chip__value {
-  color: #d9a86c;
+.resource-chip--wood .resource-chip__value {
+  color: #c8925a;
 }
 
-.resource-chip--gold .resource-chip__value {
-  color: #f2c94c;
+.resource-chip--leather .resource-chip__value {
+  color: #b5835a;
+}
+
+.resource-chip--stone .resource-chip__value {
+  color: #a9b4bd;
+}
+
+.resource-chip--gravitas .resource-chip__value {
+  color: #c99bff;
 }
 
 .hud__turn {
