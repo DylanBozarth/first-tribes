@@ -49,6 +49,11 @@
   color: #1a1a10;
 }
 
+.pop-badge--food {
+  background: rgba(196, 120, 60, 0.85);
+  color: #1f1208;
+}
+
 .pop-badge__icon {
   font-size: 12px;
   line-height: 1;

@@ -53,6 +53,12 @@ export interface Settlement {
   buildQueue: BuildOrder[];
   recruitQueue: RecruitOrder[];
   population: Population;
+  food: number;
+  // Extra food per turn on top of the food that matches the settlement's residents.
+  // 0 means the settlement exactly feeds its people. Negative values create a deficit.
+  foodAdjustment: number;
+  // People lost to starvation during the most recent turn change.
+  lastStarved: number;
 }
 
 export interface General {
@@ -77,7 +83,6 @@ export interface BattleResult {
 }
 
 export interface Resources {
-  food: number;
   materials: number;
   gold: number;
 }

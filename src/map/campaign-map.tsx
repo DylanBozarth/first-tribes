@@ -1,17 +1,23 @@
 import { useMemo, useRef } from 'react';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import { MapControls, Html } from '@react-three/drei';
+import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
+import { MapControls, Html, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useAppDispatch, useAppSelector } from '../store';
-import { hexClicked } from '../store/gameSlice';
+import { hexClicked, selectGeneral, selectSettlement } from '../store/gameSlice';
 import type { AnimalKind, Faction, HexCoord, HexKey, Population } from '../types';
 import { hexKey, neighborsInBounds, sameHex } from './hex-utils';
+import knightUrl from '../assets/kenney_mini-characters/Models/GLB format/character-knight.glb';
+import raiderUrl from '../assets/kenney_mini-characters/Models/GLB format/character-raider.glb';
 import './campaign-map.css';
 
 const HEX_RADIUS = 1;
 const HEX_PRISM_HEIGHT = 0.18;
 const HEX_H_SPACING = Math.sqrt(3) * HEX_RADIUS;
 const HEX_V_SPACING = 1.5 * HEX_RADIUS;
+const CHIEFTAIN_MODEL_SCALE = 1.0;
+const CHIEFTAIN_WALK_SPEED = 2.2;
+const CHIEFTAIN_STEP_BOB = 0.05;
 
 type HexVisibility = 'visible' | 'explored' | 'unseen';
 
@@ -83,14 +89,55 @@ function HexTile({
   );
 }
 
+function NamePlate({
+  text,
+  position,
+  onClick,
+}: {
+  text: string;
+  position: [number, number, number];
+  onClick: (e: ThreeEvent<MouseEvent>) => void;
+}) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgba(14, 24, 30, 0.92)';
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#d8bd82';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, 248, 56);
+      ctx.fillStyle = '#f0e8d0';
+      ctx.font = 'bold 28px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 34);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, [text]);
+  return (
+    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]} onClick={onClick}>
+      <planeGeometry args={[0.9, 0.225]} />
+      <meshBasicMaterial map={texture} transparent toneMapped={false} />
+    </mesh>
+  );
+}
+
 interface SettlementTokenProps {
+  name: string;
   coord: HexCoord;
   faction: Faction;
   selected: boolean;
-  interactive: boolean;
+  onSelect: () => void;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
   population?: Population;
   showPopulation: boolean;
+  // Only player settlements track food; undefined hides the food badge.
+  food?: number;
   attackTarget?: boolean;
 }
 
@@ -109,13 +156,15 @@ const SETTLEMENT_BODY_COLORS: Record<Faction, string> = {
 };
 
 function SettlementToken({
+  name,
   coord,
   faction,
   selected,
-  interactive,
+  onSelect,
   onPick,
   population,
   showPopulation,
+  food,
   attackTarget,
 }: SettlementTokenProps) {
   const [x, , z] = coordToWorld(coord);
@@ -126,32 +175,31 @@ function SettlementToken({
       : '#000';
   const emissiveIntensity = attackTarget || selected ? 0.55 : 0;
 
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (faction === 'player') onSelect();
+    else onPick(coord, e);
+  };
+
   return (
-    <group
-      position={[x, HEX_PRISM_HEIGHT, z]}
-      onClick={
-        interactive
-          ? (e) => {
-              e.stopPropagation();
-              onPick(coord, e);
-            }
-          : undefined
-      }
-    >
-      <mesh position={[0, 0.25, 0]} castShadow>
-        <boxGeometry args={[0.55, 0.5, 0.55]} />
-        <meshStandardMaterial
-          color={SETTLEMENT_BODY_COLORS[faction]}
-          emissive={emissive}
-          emissiveIntensity={emissiveIntensity}
-        />
-      </mesh>
-      <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-        <coneGeometry args={[0.45, 0.4, 4]} />
-        <meshStandardMaterial color={SETTLEMENT_ROOF_COLORS[faction]} />
-      </mesh>
+    <group position={[x, HEX_PRISM_HEIGHT, z]}>
+      <group onClick={handleClick}>
+        <mesh position={[0, 0.25, 0]} castShadow>
+          <boxGeometry args={[0.55, 0.5, 0.55]} />
+          <meshStandardMaterial
+            color={SETTLEMENT_BODY_COLORS[faction]}
+            emissive={emissive}
+            emissiveIntensity={emissiveIntensity}
+          />
+        </mesh>
+        <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+          <coneGeometry args={[0.45, 0.4, 4]} />
+          <meshStandardMaterial color={SETTLEMENT_ROOF_COLORS[faction]} />
+        </mesh>
+      </group>
+      <NamePlate text={name} position={[0, 0.02, 0.66]} onClick={handleClick} />
       {showPopulation && population && (
-        <Html position={[0, -0.15, 0.55]} center transform>
+        <Html position={[0, 1.05, 0]} center>
           <div className="settlement-pop-badges">
             <span className="pop-badge pop-badge--workforce">
               <span className="pop-badge__icon">👷</span>
@@ -161,6 +209,12 @@ function SettlementToken({
               <span className="pop-badge__icon">⚔️</span>
               <span className="pop-badge__value">{population.spare}</span>
             </span>
+            {food !== undefined && (
+              <span className="pop-badge pop-badge--food">
+                <span className="pop-badge__icon">🌾</span>
+                <span className="pop-badge__value">{food}</span>
+              </span>
+            )}
           </div>
         </Html>
       )}
@@ -168,55 +222,95 @@ function SettlementToken({
   );
 }
 
-interface GeneralTokenProps {
+// Skinned meshes must be cloned with SkeletonUtils, otherwise the clone's
+// skeleton still points at the original bones and the mesh collapses/disappears.
+function useChieftainModel(url: string) {
+  const { scene } = useGLTF(url);
+  return useMemo(() => cloneRig(scene), [scene]);
+}
+
+interface ChieftainTokenProps {
   coord: HexCoord;
   faction: Faction;
   selected: boolean;
-  spent: boolean;
+  raised: boolean;
+  onSelect?: () => void;
   onPick: (coord: HexCoord, event: ThreeEvent<MouseEvent>) => void;
 }
 
-function GeneralToken({
+function ChieftainToken({
   coord,
   faction,
   selected,
-  spent,
+  raised,
+  onSelect,
   onPick,
-}: GeneralTokenProps) {
-  const [x, , z] = coordToWorld(coord);
-  const baseColor = faction === 'player' ? '#4aa3df' : '#c84a4a';
+}: ChieftainTokenProps) {
+  const groupRef = useRef<THREE.Group>(null);
+  const bodyRef = useRef<THREE.Group>(null);
+  const [tx, , tz] = coordToWorld(coord);
+  const targetRef = useRef(new THREE.Vector3());
+  targetRef.current.set(tx, HEX_PRISM_HEIGHT, tz);
+  const initialPosition = useMemo<[number, number, number]>(
+    () => [tx, HEX_PRISM_HEIGHT, tz],
+    [],
+  );
+  const model = useChieftainModel(faction === 'player' ? knightUrl : raiderUrl);
+  const flagColor = faction === 'player' ? '#2f6a9a' : '#c84a4a';
+
+  useFrame((state, delta) => {
+    const group = groupRef.current;
+    const body = bodyRef.current;
+    if (!group || !body) return;
+    const toTarget = new THREE.Vector3().subVectors(targetRef.current, group.position);
+    const dist = toTarget.length();
+    if (dist < 0.001) {
+      group.position.copy(targetRef.current);
+      body.position.y = 0;
+      return;
+    }
+    toTarget.normalize();
+    group.position.addScaledVector(toTarget, Math.min(dist, delta * CHIEFTAIN_WALK_SPEED));
+    body.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+    body.position.y = Math.abs(Math.sin(state.clock.elapsedTime * 12)) * CHIEFTAIN_STEP_BOB;
+  });
+
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (onSelect) onSelect();
+    else onPick(coord, e);
+  };
+
   return (
-    <group
-      position={[x, HEX_PRISM_HEIGHT, z]}
-      onClick={(e) => {
-        e.stopPropagation();
-        onPick(coord, e);
-      }}
-    >
-      <mesh position={[0, 0.08, 0]} castShadow>
-        <cylinderGeometry args={[0.38, 0.4, 0.15, 24]} />
-        <meshStandardMaterial
-          color={baseColor}
-          emissive={selected ? SELECTED_EMISSIVE : '#000'}
-          emissiveIntensity={selected ? 0.4 : 0}
-          opacity={spent ? 0.75 : 1}
-          transparent={spent}
-        />
-      </mesh>
-      <mesh position={[0, 0.55, 0]} castShadow>
-        <coneGeometry args={[0.32, 0.7, 20]} />
-        <meshStandardMaterial
-          color={baseColor}
-          emissive={selected ? SELECTED_EMISSIVE : '#000'}
-          emissiveIntensity={selected ? 0.4 : 0}
-          opacity={spent ? 0.75 : 1}
-          transparent={spent}
-        />
-      </mesh>
-      <mesh position={[0, 1.15, 0]}>
-        <sphereGeometry args={[0.14, 12, 12]} />
-        <meshStandardMaterial color="#f0e8d0" emissive="#f0e8d0" emissiveIntensity={0.6} />
-      </mesh>
+    <group ref={groupRef} position={initialPosition}>
+      <group position={raised ? [-0.5, 0, 0.1] : [0, 0, 0]} onClick={handleClick}>
+        {selected && (
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <ringGeometry args={[0.32, 0.4, 32]} />
+            <meshBasicMaterial color={SELECTED_EMISSIVE} toneMapped={false} />
+          </mesh>
+        )}
+        <group ref={bodyRef}>
+          <primitive object={model} scale={CHIEFTAIN_MODEL_SCALE} />
+        </group>
+      </group>
+      {raised && (
+        <group onClick={handleClick}>
+          <mesh position={[0.3, 1.55, 0]} castShadow>
+            <cylinderGeometry args={[0.025, 0.025, 1.7, 6]} />
+            <meshStandardMaterial color="#8b6a3d" />
+          </mesh>
+          <mesh position={[0.6, 2.25, 0]} castShadow>
+            <planeGeometry args={[0.6, 0.38]} />
+            <meshStandardMaterial
+              color={flagColor}
+              emissive={selected ? SELECTED_EMISSIVE : '#000'}
+              emissiveIntensity={selected ? 0.4 : 0}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 }
@@ -390,12 +484,14 @@ function Scene() {
         return (
           <SettlementToken
             key={settlement.id}
+            name={settlement.name}
             coord={settlement.coord}
             faction={settlement.faction}
             selected={game.selectedSettlementId === settlement.id}
-            interactive={settlement.faction === 'player'}
+            onSelect={() => dispatch(selectSettlement(settlement.id))}
             population={settlement.population}
             showPopulation={showPop}
+            food={isPlayer ? settlement.food : undefined}
             attackTarget={isAttackTarget && vis === 'visible'}
             onPick={handlePick}
           />
@@ -419,13 +515,17 @@ function Scene() {
         const vis = visibilityFor(general.coord);
         const isPlayer = general.faction === 'player';
         if (!isPlayer && vis !== 'visible') return null;
+        const raised = game.settlements.some(
+          (s) => s.faction === 'player' && sameHex(s.coord, general.coord),
+        );
         return (
-          <GeneralToken
+          <ChieftainToken
             key={general.id}
             coord={general.coord}
             faction={general.faction}
             selected={game.selectedGeneralId === general.id}
-            spent={general.hasMovedThisTurn}
+            raised={raised}
+            onSelect={isPlayer ? () => dispatch(selectGeneral(general.id)) : undefined}
             onPick={handlePick}
           />
         );

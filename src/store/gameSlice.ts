@@ -9,6 +9,7 @@ import type {
 import { createInitialState } from './initial-state';
 import { hexKey, isAdjacent, neighborsInBounds, sameHex } from '../map/hex-utils';
 import { resolveBattle } from '../units/combat';
+import { FOOD_PER_PERSON, projectFood } from './food';
 import type { GameState } from '../types';
 
 let idCounter = 1;
@@ -194,36 +195,15 @@ const gameSlice = createSlice({
       const generalOnTarget = state.generals.find(
         (g) => g.faction === 'player' && sameHex(g.coord, target),
       );
-      const settlementOnTarget = state.settlements.find(
-        (s) => s.faction === 'player' && sameHex(s.coord, target),
-      );
-
-      if (
-        generalOnTarget &&
-        settlementOnTarget &&
-        state.selectedGeneralId === generalOnTarget.id
-      ) {
-        state.selectedSettlementId = settlementOnTarget.id;
-        state.selectedGeneralId = null;
-        return;
-      }
-
-      if (
-        generalOnTarget &&
-        settlementOnTarget &&
-        state.selectedSettlementId === settlementOnTarget.id
-      ) {
-        state.selectedGeneralId = generalOnTarget.id;
-        state.selectedSettlementId = null;
-        return;
-      }
-
       if (generalOnTarget) {
         state.selectedGeneralId = generalOnTarget.id;
         state.selectedSettlementId = null;
         return;
       }
 
+      const settlementOnTarget = state.settlements.find(
+        (s) => s.faction === 'player' && sameHex(s.coord, target),
+      );
       if (settlementOnTarget) {
         state.selectedSettlementId = settlementOnTarget.id;
         state.selectedGeneralId = null;
@@ -303,21 +283,27 @@ const gameSlice = createSlice({
         }
       }
 
+      // Food: each settlement produces, then feeds its people and the armies it
+      // supports. A settlement that runs out of food loses population.
+      const balances = projectFood(state);
       for (const settlement of state.settlements) {
         if (settlement.faction !== 'player') continue;
-        const numFarms = settlement.buildings.filter(
-          (b) => b.kind === 'farm',
-        ).length;
-        if (numFarms > 0) {
-          // Each farm generates food equal to the settlement's workforce
-          state.resources.food += settlement.population.workforce * numFarms;
+        const balance = balances[settlement.id];
+        settlement.lastStarved = 0;
+        settlement.food += balance.production - balance.consumption;
+        if (settlement.food < 0) {
+          const deficit = -settlement.food;
+          settlement.food = 0;
+          let lost = Math.min(
+            settlement.population.workforce + settlement.population.spare,
+            Math.ceil(deficit / FOOD_PER_PERSON),
+          );
+          settlement.lastStarved = lost;
+          const fromSpare = Math.min(lost, settlement.population.spare);
+          settlement.population.spare -= fromSpare;
+          lost -= fromSpare;
+          settlement.population.workforce -= lost;
         }
-      }
-
-      for (const general of state.generals) {
-        if (general.faction !== 'player') continue;
-        const armySize = 1 + general.subUnits.length;
-        state.resources.food -= armySize;
       }
 
       for (const general of state.generals) {

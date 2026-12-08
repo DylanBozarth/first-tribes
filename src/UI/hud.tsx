@@ -6,12 +6,18 @@ export function Hud() {
   const dispatch = useAppDispatch();
   const turn = useAppSelector((s) => s.game.turn);
   const resources = useAppSelector((s) => s.game.resources);
+  // Food is stored per settlement; the HUD shows the total across your settlements.
+  const totalFood = useAppSelector((s) =>
+    s.game.settlements
+      .filter((settlement) => settlement.faction === 'player')
+      .reduce((sum, settlement) => sum + settlement.food, 0),
+  );
 
   return (
     <header className="hud">
       <div className="hud__title">First Tribes</div>
       <div className="hud__resources">
-        <ResourceChip label="Food" value={resources.food} tone="food" />
+        <ResourceChip label="Food" value={totalFood} tone="food" />
         <ResourceChip label="Materials" value={resources.materials} tone="materials" />
         <ResourceChip label="Gold" value={resources.gold} tone="gold" />
       </div>

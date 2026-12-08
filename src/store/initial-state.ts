@@ -1,5 +1,6 @@
 import type { AnimalKind, GameState } from '../types';
 import { hexKey, neighborsInBounds } from '../map/hex-utils';
+import { FOOD_PER_ARMY_UNIT } from './food';
 
 const MAP_WIDTH = 15;
 const MAP_HEIGHT = 12;
@@ -17,6 +18,11 @@ const playerSettlement = {
   buildQueue: [],
   recruitQueue: [],
   population: { workforce: 10, spare: 2 },
+  food: 0,
+  // Output matches the 12 residents; this adjustment covers the starting chieftain
+  // (1 army unit), so Home is self-sufficient at the start.
+  foodAdjustment: 1 * FOOD_PER_ARMY_UNIT,
+  lastStarved: 0,
 };
 
 const initialAnimals: Array<{ id: string; kind: AnimalKind; coord: { col: number; row: number } }> = [
@@ -43,6 +49,9 @@ const neutralSettlements = [
   buildings: [],
   buildQueue: [],
   recruitQueue: [],
+  food: 0,
+  foodAdjustment: 0,
+  lastStarved: 0,
 }));
 
 const playerGeneral = {
@@ -85,7 +94,7 @@ export function createInitialState(): GameState {
     mapWidth: MAP_WIDTH,
     mapHeight: MAP_HEIGHT,
     turn: 1,
-    resources: { food: 0, materials: 0, gold: 0 },
+    resources: { materials: 0, gold: 0 },
     settlements: [playerSettlement, ...neutralSettlements],
     generals: [playerGeneral, outlawGeneral],
     animals: initialAnimals,

@@ -5,11 +5,12 @@ import {
   queueRecruit,
 } from '../../store/gameSlice';
 import { sameHex } from '../../map/hex-utils';
+import { projectFood } from '../../store/food';
 import type { BuildingKind } from '../../types';
 import './settlement-panel.css';
 
 const BUILDINGS: Array<{ kind: BuildingKind; label: string; description: string }> = [
-  { kind: 'farm', label: 'Farm', description: '+workforce food per turn.' },
+  { kind: 'farm', label: 'Farm', description: 'Produces food from this settlement’s workforce each turn.' },
   { kind: 'barracks', label: 'Barracks', description: 'Unlocks spearman recruitment.' },
 ];
 
@@ -27,11 +28,13 @@ export function SettlementPanel() {
         )
       : null,
   );
+  const game = useAppSelector((s) => s.game);
 
   if (!settlement) return null;
 
   const hasBarracks = settlement.buildings.some((b) => b.kind === 'barracks');
   const canRecruitSpearman = hasBarracks && !!generalOnHex && settlement.population.spare > 0;
+  const balance = projectFood(game)[settlement.id];
 
   return (
     <aside className="settlement-panel">
@@ -74,6 +77,52 @@ export function SettlementPanel() {
           </li>
         </ul>
       </section>
+
+      {balance && (
+        <section className="settlement-panel__section">
+          <h3>Food</h3>
+          <ul className="settlement-panel__list">
+            <li className="settlement-panel__row">
+              <div className="settlement-panel__row-main">
+                <div className="settlement-panel__row-title">Stock</div>
+                <div className="settlement-panel__row-desc">Food held by this settlement.</div>
+              </div>
+              <div className="settlement-panel__row-value">{settlement.food}</div>
+            </li>
+            <li className="settlement-panel__row">
+              <div className="settlement-panel__row-main">
+                <div className="settlement-panel__row-title">Produced per turn</div>
+                <div className="settlement-panel__row-desc">Matches residents, plus farms.</div>
+              </div>
+              <div className="settlement-panel__row-value">+{balance.production}</div>
+            </li>
+            <li className="settlement-panel__row">
+              <div className="settlement-panel__row-main">
+                <div className="settlement-panel__row-title">Eaten per turn</div>
+                <div className="settlement-panel__row-desc">
+                  Residents and any armies this settlement feeds.
+                </div>
+              </div>
+              <div className="settlement-panel__row-value">−{balance.consumption}</div>
+            </li>
+            <li className="settlement-panel__row">
+              <div className="settlement-panel__row-main">
+                <div className="settlement-panel__row-title">Net per turn</div>
+              </div>
+              <div className="settlement-panel__row-value">
+                {balance.net >= 0 ? `+${balance.net}` : balance.net}
+              </div>
+            </li>
+            {settlement.lastStarved > 0 && (
+              <li className="settlement-panel__row settlement-panel__row--note">
+                <div className="settlement-panel__row-desc">
+                  Starvation: {settlement.lastStarved} {settlement.lastStarved === 1 ? 'person' : 'people'} died last turn.
+                </div>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
 
       <section className="settlement-panel__section">
         <h3>Buildings</h3>
