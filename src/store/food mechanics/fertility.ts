@@ -1,1 +1,0 @@
-// in the map generator, make each hex have a fertility between 1-10. Make sure that fertile areas are clustered, not random. 

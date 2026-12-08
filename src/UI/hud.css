@@ -75,6 +75,25 @@
   color: #a7b5c0;
 }
 
+.hud__fog-toggle {
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8edf0;
+  border: 1px solid #2f4454;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.hud__fog-toggle--off {
+  border-color: #c99bff;
+  color: #c99bff;
+}
+
+.hud__fog-toggle:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .hud__end-turn {
   background: #2f6a3b;
   color: #ffffff;

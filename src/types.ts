@@ -19,6 +19,8 @@ export interface HexCoord {
 
 export type HexKey = string;
 
+export type HexType = 'grassland' | 'forest' | 'hills' | 'mountain' | 'tundra';
+
 export interface Building {
   kind: BuildingKind;
 }
@@ -110,5 +112,13 @@ export interface GameState {
   // Settlement whose building bubble menu is open, if any.
   buildingMenuSettlementId: string | null;
   exploredHexes: Record<HexKey, true>;
+  // Terrain type for every hex. Clustered, not random.
+  terrain: Record<HexKey, HexType>;
+  // Land fertility for every hex, on a 1-10 scale. Clustered, not random.
+  fertility: Record<HexKey, number>;
+  // Testing aid: when false, the whole map is shown as visible.
+  fogOfWarEnabled: boolean;
+  // Tile shown in the tile info panel, if any.
+  inspectedHex: HexCoord | null;
   lastBattle: BattleResult | null;
 }

@@ -1,0 +1,74 @@
+.tile-panel {
+  position: absolute;
+  top: 70px;
+  left: 16px;
+  width: 260px;
+  padding: 14px 16px;
+  background: rgba(14, 24, 30, 0.94);
+  border: 1px solid #2f4454;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: #e8edf0;
+  font-size: 13px;
+  z-index: 15;
+}
+
+.tile-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #2f4454;
+}
+
+.tile-panel__title {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f2c94c;
+}
+
+.tile-panel__close {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid #2f4454;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8edf0;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tile-panel__close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tile-panel__list {
+  margin: 0;
+}
+
+.tile-panel__row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(47, 68, 84, 0.5);
+}
+
+.tile-panel__row:last-child {
+  border-bottom: none;
+}
+
+.tile-panel__row dt {
+  color: #a7b5c0;
+}
+
+.tile-panel__row dd {
+  margin: 0;
+  font-weight: 700;
+}

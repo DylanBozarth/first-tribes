@@ -19,7 +19,21 @@ import {
   PUBLIC_ORDER_MAX,
   PUBLIC_ORDER_MIN,
 } from '../../../store/public order mechanics/public-order';
+import {
+  FERTILITY_MAX,
+  FERTILITY_MIN,
+  HEX_TYPE_INFO,
+  canBuildFarmOn,
+} from '../../../map/terrain-map';
+import { hexKey, neighborsByDirection } from '../../../map/hex-utils';
 import './building-menu.css';
+
+// Shade band for a fertility value, used for CSS colouring only.
+function fertilityTone(value: number): 'poor' | 'middling' | 'rich' {
+  if (value >= 8) return 'rich';
+  if (value >= 4) return 'middling';
+  return 'poor';
+}
 
 const BUILDINGS: Array<{ kind: BuildingKind; label: string; icon: string; description: string }> = [
   {
@@ -126,6 +140,19 @@ export function BuildingMenu() {
   const children = people.filter((p) => p.age < WORKING_AGE_MIN).length;
   const elders = people.filter((p) => p.age > WORKING_AGE_MAX).length;
   const publicOrderSegments = Array.from({ length: PUBLIC_ORDER_MAX }, (_, i) => i + 1);
+  const centerFertility = game.fertility[hexKey(settlement.coord)];
+  const centerTerrain = game.terrain[hexKey(settlement.coord)];
+  const centerInfo = HEX_TYPE_INFO[centerTerrain];
+  // Off-map neighbours have no entry, so they show as "–".
+  const surroundingFertility = neighborsByDirection(settlement.coord).map(({ direction, coord }) => {
+    const key = hexKey(coord);
+    const terrain = game.terrain[key] as typeof centerTerrain | undefined;
+    return {
+      direction,
+      value: game.fertility[key] as number | undefined,
+      terrainLabel: terrain ? HEX_TYPE_INFO[terrain].label : '',
+    };
+  });
 
   return (
     <div className="building-menu" role="dialog" aria-modal="true" aria-labelledby="building-menu-title">
@@ -230,6 +257,40 @@ export function BuildingMenu() {
             <p className="building-menu__note">No effects from public order yet.</p>
           </section>
 
+          <section className="building-menu__panel" aria-labelledby="bm-land">
+            <h3 id="bm-land" className="building-menu__panel-title">Land</h3>
+            <div className="building-menu__land">
+              <div className="building-menu__land-center">
+                <span
+                  className={`building-menu__fertility building-menu__fertility--${fertilityTone(centerFertility)}`}
+                >
+                  {centerFertility}
+                </span>
+                <span className="building-menu__land-label">{centerInfo.label}</span>
+              </div>
+              <ul className="building-menu__land-ring">
+                {surroundingFertility.map(({ direction, value, terrainLabel }) => (
+                  <li key={direction} className="building-menu__land-tile">
+                    <span className="building-menu__land-dir">{direction}</span>
+                    <span className="building-menu__land-type">{terrainLabel || '–'}</span>
+                    {value === undefined ? (
+                      <span className="building-menu__fertility building-menu__fertility--off">–</span>
+                    ) : (
+                      <span
+                        className={`building-menu__fertility building-menu__fertility--${fertilityTone(value)}`}
+                      >
+                        {value}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <p className="building-menu__note">
+              Fertility {FERTILITY_MIN} (barren) to {FERTILITY_MAX} (rich). Farm yields do not use it yet.
+            </p>
+          </section>
+
           <section className="building-menu__panel" aria-labelledby="bm-effects">
             <h3 id="bm-effects" className="building-menu__panel-title">Effects</h3>
             {effects.length === 0 ? (
@@ -260,6 +321,8 @@ export function BuildingMenu() {
             {BUILDINGS.map(({ kind, label, icon, description }) => {
               const built = settlement.buildings.some((b) => b.kind === kind);
               const queued = settlement.buildQueue.find((b) => b.kind === kind);
+              // Only farms check the terrain for now.
+              const terrainBlocked = kind === 'farm' && !canBuildFarmOn(centerTerrain);
               return (
                 <article key={kind} className="building-menu__card">
                   <div className="building-menu__icon" aria-hidden="true">{icon}</div>
@@ -272,7 +335,12 @@ export function BuildingMenu() {
                         Under construction · {queued.turnsRemaining} turn
                       </span>
                     )}
-                    {!built && !queued && (
+                    {!built && !queued && terrainBlocked && (
+                      <span className="building-menu__tag building-menu__tag--blocked">
+                        Farms need grassland or hills
+                      </span>
+                    )}
+                    {!built && !queued && !terrainBlocked && (
                       <button
                         type="button"
                         className="building-menu__button"

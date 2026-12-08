@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { createInitialState } from './initial-state';
 import { hexKey, isAdjacent, neighborsInBounds, sameHex } from '../map/hex-utils';
+import { canBuildFarmOn } from '../map/terrain-map';
 import { resolveBattle } from '../units/combat';
 import { FOOD_PER_PERSON, projectFood } from './food mechanics/food';
 import {
@@ -73,6 +74,10 @@ const gameSlice = createSlice({
     closeBuildingMenu(state) {
       state.buildingMenuSettlementId = null;
     },
+    // Testing aid: switches fog of war on or off for the whole map.
+    toggleFogOfWar(state) {
+      state.fogOfWarEnabled = !state.fogOfWarEnabled;
+    },
     clearSelection(state) {
       state.selectedGeneralId = null;
       state.selectedSettlementId = null;
@@ -81,10 +86,18 @@ const gameSlice = createSlice({
     closeBattleModal(state) {
       state.lastBattle = null;
     },
+    // Shows a tile in the tile info panel.
+    inspectHex(state, action: PayloadAction<HexCoord>) {
+      state.inspectedHex = action.payload;
+    },
+    clearInspectedHex(state) {
+      state.inspectedHex = null;
+    },
     hexClicked(state, action: PayloadAction<HexCoord>) {
       const target = action.payload;
       // Clicking the map closes any open building bubble menu.
       state.buildingMenuSettlementId = null;
+      state.inspectedHex = target;
 
       const selectedGeneral = state.selectedGeneralId
         ? state.generals.find((g) => g.id === state.selectedGeneralId)
@@ -227,6 +240,8 @@ const gameSlice = createSlice({
       const { settlementId, kind } = action.payload;
       const settlement = state.settlements.find((s) => s.id === settlementId);
       if (!settlement) return;
+      // Farms check the terrain. Other buildings have no terrain rule yet.
+      if (kind === 'farm' && !canBuildFarmOn(state.terrain[hexKey(settlement.coord)])) return;
       const alreadyBuilt = settlement.buildings.some((b) => b.kind === kind);
       const alreadyQueued = settlement.buildQueue.some((b) => b.kind === kind);
       if (alreadyBuilt || alreadyQueued) return;
@@ -343,9 +358,12 @@ export const {
   selectGeneral,
   selectSettlement,
   closeBuildingMenu,
+  toggleFogOfWar,
   clearSelection,
   closeBattleModal,
   hexClicked,
+  inspectHex,
+  clearInspectedHex,
   queueBuilding,
   queueRecruit,
   endTurn,

@@ -217,3 +217,85 @@
   font-size: 12px;
   color: #a7b5c0;
 }
+
+/* Land: the village hex, with its six neighbours by compass direction. */
+.building-menu__land {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.building-menu__land-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.building-menu__land-label {
+  font-size: 12px;
+  color: #a7b5c0;
+}
+
+.building-menu__land-ring {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 8px;
+}
+
+.building-menu__land-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.building-menu__land-dir {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: #a7b5c0;
+}
+
+.building-menu__land-type {
+  font-size: 10px;
+  color: #a7b5c0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.building-menu__tag--blocked {
+  color: #e8836f;
+}
+
+.building-menu__fertility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #1a1408;
+}
+
+.building-menu__fertility--poor {
+  background: #b9825a;
+}
+
+.building-menu__fertility--middling {
+  background: #b5b24a;
+}
+
+.building-menu__fertility--rich {
+  background: #5fae5a;
+}
+
+.building-menu__fertility--off {
+  background: transparent;
+  border: 1px dashed #2f4454;
+  color: #a7b5c0;
+}

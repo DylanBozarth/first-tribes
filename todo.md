@@ -44,7 +44,7 @@ fresh food and preserved food
 
 
 // other resources
-materials, wood, leather, and stone
+materials, wood, leather, stone, salt. 
 gravitas- earned by winning battles, not running out of food, and being pious to chosen diety. Low gravitas leads to public order penalites
 people, civilians and men. Civlians can work, only men can become part of the army. (plan to have emergency drafting with severe penalites)
 kidnapping mechanics
@@ -56,3 +56,7 @@ spring, hungiest time, but foraging available
 fall, harvest (manpower difficulties)
 winter, cold and no foraging
 summer, no penalties. 
+
+
+// research
+cost is measured in food, you're paying someone to not farm. 

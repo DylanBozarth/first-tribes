@@ -4,10 +4,11 @@ import { MapControls, Html, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useAppDispatch, useAppSelector } from '../store';
-import { hexClicked, selectGeneral, selectSettlement } from '../store/gameSlice';
-import type { AnimalKind, Faction, HexCoord, HexKey } from '../types';
+import { hexClicked, inspectHex, selectGeneral, selectSettlement } from '../store/gameSlice';
+import type { AnimalKind, Faction, HexCoord, HexKey, HexType } from '../types';
 import { countMilitaryMen, countWorkers } from '../store/population mechanics/population';
 import { hexKey, neighborsInBounds, sameHex } from './hex-utils';
+import { visibleHexKeys } from './visibility';
 import knightUrl from '../assets/kenney_mini-characters/Models/GLB format/character-knight.glb';
 import raiderUrl from '../assets/kenney_mini-characters/Models/GLB format/character-raider.glb';
 import './campaign-map.css';
@@ -28,8 +29,15 @@ function coordToWorld(coord: HexCoord): [number, number, number] {
   return [x, 0, z];
 }
 
-const VISIBLE_COLOR = '#3a7a46';
-const EXPLORED_COLOR = '#223a2b';
+const TERRAIN_COLORS: Record<HexType, string> = {
+  grassland: '#3a7a46',
+  forest: '#1f4a2c',
+  hills: '#7d8a4e',
+  mountain: '#6e6e78',
+  tundra: '#b8cad0',
+};
+// Explored but not currently seen hexes are drawn at this brightness.
+const EXPLORED_BRIGHTNESS = 0.45;
 const UNSEEN_COLOR = '#06090b';
 const SELECTED_EMISSIVE = '#f2c94c';
 const MOVE_TARGET_EMISSIVE = '#2f88ff';
@@ -37,6 +45,7 @@ const ATTACK_TARGET_EMISSIVE = '#d14a4a';
 
 interface HexTileProps {
   coord: HexCoord;
+  terrain: HexType;
   visibility: HexVisibility;
   selected: boolean;
   moveTarget: boolean;
@@ -46,6 +55,7 @@ interface HexTileProps {
 
 function HexTile({
   coord,
+  terrain,
   visibility,
   selected,
   moveTarget,
@@ -55,9 +65,9 @@ function HexTile({
   const [x, , z] = coordToWorld(coord);
   const color =
     visibility === 'visible'
-      ? VISIBLE_COLOR
+      ? TERRAIN_COLORS[terrain]
       : visibility === 'explored'
-        ? EXPLORED_COLOR
+        ? new THREE.Color(TERRAIN_COLORS[terrain]).multiplyScalar(EXPLORED_BRIGHTNESS)
         : UNSEEN_COLOR;
   const emissive = selected
     ? SELECTED_EMISSIVE
@@ -298,23 +308,22 @@ function ChieftainToken({
           <primitive object={model} scale={CHIEFTAIN_MODEL_SCALE} />
         </group>
       </group>
-      {raised && (
-        <group onClick={handleClick}>
-          <mesh position={[0.3, 1.55, 0]} castShadow>
-            <cylinderGeometry args={[0.025, 0.025, 1.7, 6]} />
-            <meshStandardMaterial color="#8b6a3d" />
-          </mesh>
-          <mesh position={[0.6, 2.25, 0]} castShadow>
-            <planeGeometry args={[0.6, 0.38]} />
-            <meshStandardMaterial
-              color={flagColor}
-              emissive={selected ? SELECTED_EMISSIVE : '#000'}
-              emissiveIntensity={selected ? 0.4 : 0}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-        </group>
-      )}
+      {/* The flag sits inside the walking group, so it travels with the chieftain. */}
+      <group onClick={handleClick}>
+        <mesh position={[0.3, 1.55, 0]} castShadow>
+          <cylinderGeometry args={[0.025, 0.025, 1.7, 6]} />
+          <meshStandardMaterial color="#8b6a3d" />
+        </mesh>
+        <mesh position={[0.6, 2.25, 0]} castShadow>
+          <planeGeometry args={[0.6, 0.38]} />
+          <meshStandardMaterial
+            color={flagColor}
+            emissive={selected ? SELECTED_EMISSIVE : '#000'}
+            emissiveIntensity={selected ? 0.4 : 0}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -369,24 +378,10 @@ function Scene() {
   const dispatch = useAppDispatch();
   const game = useAppSelector((s) => s.game);
 
-  const visibleHexes = useMemo<Set<HexKey>>(() => {
-    const set = new Set<HexKey>();
-    const addVision = (coord: HexCoord) => {
-      set.add(hexKey(coord));
-      for (const n of neighborsInBounds(coord, game.mapWidth, game.mapHeight)) {
-        set.add(hexKey(n));
-      }
-    };
-    for (const settlement of game.settlements) {
-      if (settlement.faction !== 'player') continue;
-      addVision(settlement.coord);
-    }
-    for (const general of game.generals) {
-      if (general.faction !== 'player') continue;
-      addVision(general.coord);
-    }
-    return set;
-  }, [game.settlements, game.generals, game.mapWidth, game.mapHeight]);
+  const visibleHexes = useMemo<Set<HexKey>>(
+    () => visibleHexKeys(game),
+    [game.settlements, game.generals, game.mapWidth, game.mapHeight],
+  );
 
   const selectedGeneral = game.selectedGeneralId
     ? game.generals.find((g) => g.id === game.selectedGeneralId)
@@ -426,6 +421,8 @@ function Scene() {
   }, [selectedGeneral, game.settlements, adjacentHexes]);
 
   function visibilityFor(coord: HexCoord): HexVisibility {
+    // Fog of war is off (testing aid): everything is seen.
+    if (!game.fogOfWarEnabled) return 'visible';
     const key = hexKey(coord);
     if (visibleHexes.has(key)) return 'visible';
     if (game.exploredHexes[key]) return 'explored';
@@ -469,6 +466,7 @@ function Scene() {
           <HexTile
             key={key}
             coord={coord}
+            terrain={game.terrain[key]}
             visibility={vis}
             selected={isSelectedGeneralHex}
             moveTarget={isMoveTarget}
@@ -492,7 +490,10 @@ function Scene() {
             coord={settlement.coord}
             faction={settlement.faction}
             selected={game.selectedSettlementId === settlement.id}
-            onSelect={() => dispatch(selectSettlement(settlement.id))}
+            onSelect={() => {
+              dispatch(selectSettlement(settlement.id));
+              dispatch(inspectHex(settlement.coord));
+            }}
             workers={countWorkers(settlement.people)}
             men={countMilitaryMen(settlement.people)}
             showPopulation={showPop}
@@ -530,7 +531,14 @@ function Scene() {
             faction={general.faction}
             selected={game.selectedGeneralId === general.id}
             raised={raised}
-            onSelect={isPlayer ? () => dispatch(selectGeneral(general.id)) : undefined}
+            onSelect={
+              isPlayer
+                ? () => {
+                    dispatch(selectGeneral(general.id));
+                    dispatch(inspectHex(general.coord));
+                  }
+                : undefined
+            }
             onPick={handlePick}
           />
         );

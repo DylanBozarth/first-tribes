@@ -1,11 +1,14 @@
 import type { AnimalKind, GameState, Person } from '../types';
 import { hexKey, neighborsInBounds } from '../map/hex-utils';
+import { generateTerrain } from '../map/terrain-map';
 import { FOOD_PER_ARMY_UNIT } from './food mechanics/food';
 import { PUBLIC_ORDER_START } from './public order mechanics/public-order';
 import { GRAVITAS_START } from './resources/gravitas';
 
 const MAP_WIDTH = 15;
 const MAP_HEIGHT = 12;
+// Change the seed to get a different fertility layout.
+const MAP_SEED = 7;
 
 // Starting people are listed by age. Men aged 16-45 are the military-age pool
 // (only they can join armies).
@@ -121,6 +124,7 @@ function computeInitialExplored(): Record<string, true> {
 }
 
 export function createInitialState(): GameState {
+  const generatedTerrain = generateTerrain(MAP_WIDTH, MAP_HEIGHT, MAP_SEED);
   return {
     mapWidth: MAP_WIDTH,
     mapHeight: MAP_HEIGHT,
@@ -134,6 +138,10 @@ export function createInitialState(): GameState {
     selectedSettlementId: null,
     buildingMenuSettlementId: null,
     exploredHexes: computeInitialExplored(),
+    terrain: generatedTerrain.types,
+    fertility: generatedTerrain.fertility,
+    fogOfWarEnabled: true,
+    inspectedHex: null,
     lastBattle: null,
   };
 }
